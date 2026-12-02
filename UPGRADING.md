@@ -19,6 +19,25 @@ entradas.
 
 Ver `docs/upgrades.php`.
 
+# 2026.5
+
+## 2026-12-02 — Importación de CFDI: impuestos, relacionados e información global
+
+- `hydrateCfdiFromDom()` (`sat/importlib.php`) descartaba los hijos de cada `Concepto` y los nodos `Impuestos`,
+  `CfdiRelacionados` e `InformacionGlobal` del comprobante; ahora se guardan en `sat_comprobantes`. Un nodo que
+  aparece una vez queda como objeto y repetido como lista (`Traslado`, `Retencion`, `CfdiRelacionados`...).
+- `cfdiTiposDocumento()` convierte a double `Base`, `Importe`, `TotalImpuestosTrasladados` y
+  `TotalImpuestosRetenidos`, en el comprobante y en cada concepto. `CFDI_TIPOS_VERSION` pasa a 2:
+  `cfdiNormalizarPendientes()` vuelve a revisar todos los documentos.
+- La migración `20261202_cfdi_impuestos` agrega esos nodos a los comprobantes ya importados, leyéndolos de
+  `comprobantes/xmls/<RFC>/<UUID>.xml` (`cfdiReconstruir()`, `sat/cfdireconstruir.php`). Solo agrega lo que falta y
+  anota los que no tienen XML o no coinciden. En multisitio indique `--docroot`: si hay comprobantes y el document
+  root no tiene `comprobantes/xmls`, la migración falla y queda pendiente; si los XML ya no existen, cree esa carpeta
+  vacía para continuar. Para repetirla (por ejemplo tras recuperar XML), borre su registro de `nfmigrations`
+  (`_id: 'framework:20261202_cfdi_impuestos'`).
+- **Revise:** código que suponga que `Impuestos` está vacío o que `Conceptos.Concepto` no tiene nodos hijos.
+  Buscar: `grep -rnE "tipos_version|cfdiNormalizarPendientes|sat_comprobantes" --include=*.php .`
+
 # 2026.4
 
 ## 2026-11-27 — Proveedores de IA (Admin → IA) para TablefIA

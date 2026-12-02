@@ -75,4 +75,29 @@ class CfdiNormalizarTest extends TestCase
     $this->assertSame(1160.0, $segunda['Total']);
     $this->assertEquals($primera['Fecha'], $segunda['Fecha']);
   }
+
+  public function testConvierteImpuestosDelComprobanteYDeLosConceptos(): void
+  {
+    $impuestos = [
+      'TotalImpuestosTrasladados' => '160.00',
+      'TotalImpuestosRetenidos' => '10.50',
+      // Un solo traslado se guarda como objeto; varias retenciones, como lista.
+      'Traslados' => ['Traslado' => ['Base' => '1000', 'Impuesto' => '002', 'TasaOCuota' => '0.160000', 'Importe' => '160.00']],
+      'Retenciones' => ['Retencion' => [['Impuesto' => '001', 'Importe' => '10.50'], ['Impuesto' => '002', 'Importe' => 'x']]],
+    ];
+    $calculo = cfdiTiposDocumento(['Impuestos' => $impuestos, 'Conceptos' => ['Concepto' => [['Impuestos' => $impuestos], ['Impuestos' => '']]]]);
+
+    foreach ([$calculo['set']['Impuestos'], $calculo['set']['Conceptos.Concepto'][0]['Impuestos']] as $nodo) {
+      $this->assertSame(160.0, $nodo['TotalImpuestosTrasladados']);
+      $this->assertSame(10.5, $nodo['TotalImpuestosRetenidos']);
+      $this->assertSame(['Base' => 1000.0, 'Impuesto' => '002', 'TasaOCuota' => '0.160000', 'Importe' => 160.0], $nodo['Traslados']['Traslado']);
+      $this->assertSame(10.5, $nodo['Retenciones']['Retencion'][0]['Importe']);
+    }
+    $this->assertSame('', $calculo['set']['Conceptos.Concepto'][1]['Impuestos']);
+    $this->assertSame(
+      ['Conceptos.Concepto.Impuestos.Retenciones.Retencion.Importe=x', 'Impuestos.Retenciones.Retencion.Importe=x'],
+      $calculo['errores']
+    );
+    $this->assertArrayNotHasKey('Impuestos', cfdiTiposDocumento(['Impuestos' => ''])['set']);
+  }
 }

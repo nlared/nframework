@@ -15,7 +15,7 @@
  * puede llamar cfdiNormalizarPendientes() desde un script de migración (se puede correr varias veces).
  */
 
-const CFDI_TIPOS_VERSION = 1;
+const CFDI_TIPOS_VERSION = 2;
 
 // Zona en que se interpreta la fecha local del CFDI (el XML no trae zona horaria).
 const CFDI_TIPOS_ZONA = 'America/Mexico_City';
@@ -23,6 +23,9 @@ const CFDI_TIPOS_ZONA = 'America/Mexico_City';
 // Campos por nivel del documento: 'n' = double, 'i' = int, 'f' = fecha.
 const CFDI_TIPOS_COMPROBANTE = ['Fecha' => 'f', 'SubTotal' => 'n', 'Descuento' => 'n', 'Total' => 'n', 'TipoCambio' => 'n'];
 const CFDI_TIPOS_CONCEPTO = ['Cantidad' => 'n', 'ValorUnitario' => 'n', 'Importe' => 'n', 'Descuento' => 'n'];
+// Impuestos del comprobante y de cada concepto; TasaOCuota es clave de catálogo y se queda como texto.
+const CFDI_TIPOS_IMPUESTOS = ['TotalImpuestosTrasladados' => 'n', 'TotalImpuestosRetenidos' => 'n'];
+const CFDI_TIPOS_IMPUESTO = ['Base' => 'n', 'Importe' => 'n'];
 const CFDI_TIPOS_TIMBRE = ['FechaTimbrado' => 'f'];
 const CFDI_TIPOS_PAGO = ['FechaPago' => 'f', 'Monto' => 'n', 'TipoCambioP' => 'n'];
 const CFDI_TIPOS_PAGOS_TOTALES = [
@@ -131,8 +134,30 @@ function cfdiTiposDocumento(array $doc): array
 
 	$set = $aplicar(CFDI_TIPOS_COMPROBANTE, '')(array_intersect_key($doc, CFDI_TIPOS_COMPROBANTE));
 
+	// Nodo Impuestos (mismo esquema en el comprobante y en cada concepto).
+	$impuestos = function (array $nodo, string $ruta) use ($aplicar): array {
+		$nodo = $aplicar(CFDI_TIPOS_IMPUESTOS, $ruta)($nodo);
+		foreach (['Traslados' => 'Traslado', 'Retenciones' => 'Retencion'] as $grupo => $hijo) {
+			if (isset($nodo[$grupo][$hijo]) && is_array($nodo[$grupo])) {
+				$nodo[$grupo][$hijo] = cfdiTiposCadaUno($nodo[$grupo][$hijo], $aplicar(CFDI_TIPOS_IMPUESTO, "$ruta.$grupo.$hijo"));
+			}
+		}
+		return $nodo;
+	};
+
 	if (isset($doc['Conceptos']['Concepto']) && is_array($doc['Conceptos']['Concepto'])) {
-		$set['Conceptos.Concepto'] = cfdiTiposCadaUno($doc['Conceptos']['Concepto'], $aplicar(CFDI_TIPOS_CONCEPTO, 'Conceptos.Concepto'));
+		$set['Conceptos.Concepto'] = cfdiTiposCadaUno($doc['Conceptos']['Concepto'], function (array $concepto) use ($aplicar, $impuestos): array {
+			$concepto = $aplicar(CFDI_TIPOS_CONCEPTO, 'Conceptos.Concepto')($concepto);
+			if (isset($concepto['Impuestos']) && is_array($concepto['Impuestos'])) {
+				$concepto['Impuestos'] = $impuestos($concepto['Impuestos'], 'Conceptos.Concepto.Impuestos');
+			}
+			return $concepto;
+		});
+	}
+
+	// Los comprobantes sin impuestos guardan '' (valor inicial de la clase).
+	if (!empty($doc['Impuestos']) && is_array($doc['Impuestos'])) {
+		$set['Impuestos'] = $impuestos($doc['Impuestos'], 'Impuestos');
 	}
 
 	$complemento = $doc['Complemento'] ?? null;

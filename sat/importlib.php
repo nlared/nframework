@@ -197,10 +197,24 @@ function hydrateCfdiFromDom(DOMDocument $dom, SAT\Generated\cfdv40\Comprobante $
         $conceptos = [];
         foreach ($conceptosNode->childNodes as $node) {
             if ($node instanceof DOMElement && $node->localName === 'Concepto') {
-                $conceptos[] = mapElementAttributesToObject($node);
+                $conceptos[] = mapElementRecursivelyToObject($node);
             }
         }
         $cfdi->Conceptos = (object) ['Concepto' => $conceptos];
+    }
+
+    foreach (['InformacionGlobal', 'CfdiRelacionados', 'Impuestos'] as $name) {
+        // CfdiRelacionados se puede repetir: igual que en mapElementRecursivelyToObject(), un nodo queda como
+        // objeto y varios como lista. Si no viene ninguno se conserva el valor inicial de la clase.
+        $nodes = [];
+        foreach ($root->childNodes as $node) {
+            if ($node instanceof DOMElement && $node->localName === $name) {
+                $nodes[] = mapElementRecursivelyToObject($node);
+            }
+        }
+        if ($nodes) {
+            $cfdi->{$name} = count($nodes) === 1 ? $nodes[0] : $nodes;
+        }
     }
 
     $complementoNode = findFirstLocalNameElement($root, 'Complemento');
