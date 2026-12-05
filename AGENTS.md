@@ -46,6 +46,7 @@ cd includes && php composer.phar install --ignore-platform-reqs   # dependencias
 ./run-tests.sh [unit|feature|coverage]
 ./includes/vendor/bin/phpunit tests/Unit/FunctionsTest.php
 ./includes/vendor/bin/pint            # estilo de código
+./includes/vendor/bin/phpstan analyse --memory-limit=2G   # análisis estático de includes/ (phpstan.neon.dist)
 php nframework/test.php --host=www.ejemplo.com [--docroot=/var/www/sitio]   # instala/repara BD y diagnostica
 php nframework/upgrade.php --host=www.ejemplo.com [--docroot=...] [--dry-run] [--code]   # migraciones del sitio
 HTTP_HOST=www.ejemplo.com php includes/job_worker.php <cola> 5   # worker de la cola de trabajos
@@ -353,6 +354,8 @@ tests/                  PHPUnit: bootstrap.php simula $config y $m = null
 - Al cambiar o añadir un componente, actualice/añada su ejemplo en `docs/`, regístrelo en
   `docs/components.json` (la página en `sections`, la clase en `components`; `DocsCatalogTest` lo verifica) y
   agregue tests en `tests/Unit` cuando no dependan de MongoDB.
+- PHPStan (nivel 3, solo `includes/`) debe terminar sin errores. Los ya existentes están en `phpstan-baseline.neon`:
+  corrija el error en lugar de agregarlo al baseline; al corregir uno, regenérelo con `--generate-baseline`.
 - Los tests son la señal para verificar un cambio: ejecute `./run-tests.sh unit` antes de darlo por terminado y
   corrija lo que falle. Para lógica que toca MongoDB, separe la parte pura en un método estático y pruébela
   (`TablefIA::summarizeSample()`, `fewShotExamples()`), o use las colecciones falsas de

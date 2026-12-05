@@ -1,0 +1,18 @@
+# Análisis estático del núcleo (includes/). Ver docs: AGENTS.md → Comandos.
+#   ./includes/vendor/bin/phpstan analyse
+# Los errores ya existentes viven en phpstan-baseline.neon; regenérelo solo al corregirlos:
+#   ./includes/vendor/bin/phpstan analyse --generate-baseline
+includes:
+    - phpstan-baseline.neon
+
+parameters:
+    level: 3
+    phpVersion: 80300
+    paths:
+        - includes
+    excludePaths:
+        - includes/vendor
+        - includes/config.php
+        - includes/config_new.php
+        - includes/config.example.php
+    tmpDir: .phpstan.cache

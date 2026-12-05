@@ -610,7 +610,7 @@ class class_nframework
             $writer->save('php://output');
         } else {
             $tmpfname = tempnam(sys_get_temp_dir(), 'docxtpdf');
-            $word->saveAs($tmpfname . '.docx');
+            $word->save($tmpfname . '.docx', 'Word2007');
             if ($config['word_pdf_converter'] == 'unoconv') {
                 shell_exec('unoconv -f pdf ' . escapeshellarg($tmpfname . '.docx'));
             } else {

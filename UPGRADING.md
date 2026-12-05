@@ -21,6 +21,19 @@ Ver `docs/upgrades.php`.
 
 # 2026.5
 
+## 2026-12-05 — Correcciones encontradas con PHPStan
+
+- `$nframework->wordOutPdf()` con `word_pdf_converter` distinto de `Dompdf` (`unoconv` o LibreOffice en
+  127.0.0.1:2002) terminaba en error fatal: llamaba a `PhpWord::saveAs()`, que no existe. Ahora guarda el `.docx`
+  con `save()` y lo convierte. Los sitios que evitaban ese convertidor por la falla ya pueden usarlo.
+- `$javas` crea desde el inicio las secciones `initializecomponent` y `ready2` (antes había un aviso de clave
+  indefinida si ninguna página las usaba), y `addjs()` acepta una sección nueva sin aviso.
+- En `includes/i18n/*.php` se quitaron las claves repetidas (`page`, `filemanager`, `confirmpassword`,
+  `backtologin`); los textos no cambian.
+- **Revise:** nada obligatorio. Buscar: `grep -rnE "wordOutPdf|word_pdf_converter" --include=*.php .`
+- El framework trae PHPStan (`phpstan.neon.dist`, `includes/vendor/bin/phpstan analyse --memory-limit=2G`); no
+  afecta a los sitios.
+
 ## 2026-12-02 — Importación de CFDI: impuestos, relacionados e información global
 
 - `hydrateCfdiFromDom()` (`sat/importlib.php`) descartaba los hijos de cada `Concepto` y los nodos `Impuestos`,

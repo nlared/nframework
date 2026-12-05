@@ -1,0 +1,343 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Access to an undefined property baseInput\:\:\$ajax\.$#'
+			identifier: property.notFound
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^Access to an undefined property inputCheckBox\:\:\$onchange\.$#'
+			identifier: property.notFound
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^Access to an undefined property inputDateTime\:\:\$addtags\.$#'
+			identifier: property.notFound
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^Access to an undefined property inputFile\:\:\$onDelete\.$#'
+			identifier: property.notFound
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^Access to an undefined property inputFiles\:\:\$drop\.$#'
+			identifier: property.notFound
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^Access to an undefined property inputMCE\:\:\$addtags\.$#'
+			identifier: property.notFound
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^Access to an undefined property inputRadios\:\:\$onchange\.$#'
+			identifier: property.notFound
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^Call to an undefined method baseInput\:\:__toString\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^Constructor of class dataset has an unused parameter \$query\.$#'
+			identifier: constructor.unusedParameter
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^Constructor of class datasetpdo has an unused parameter \$query\.$#'
+			identifier: constructor.unusedParameter
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^Method dataset\:\:__set\(\) with return type void returns true but should not return anything\.$#'
+			identifier: return.void
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^Method dataset\:\:__unset\(\) with return type void returns true but should not return anything\.$#'
+			identifier: return.void
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^PHPDoc type array\<int\<0, max\>\|string, mixed\> of property inputColor\:\:\$tags is not covariant with PHPDoc type array\<string, mixed\> of overridden property baseInput\:\:\$tags\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^PHPDoc type array\<int\<0, max\>\|string, mixed\> of property inputRating\:\:\$tags is not covariant with PHPDoc type array\<string, mixed\> of overridden property baseInput\:\:\$tags\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^PHPDoc type bool\|null of property BaseFileInput\:\:\$disabled is not covariant with PHPDoc type bool of overridden property baseInput\:\:\$disabled\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^PHPDoc type int\|null of property mapmarker\:\:\$type is not covariant with PHPDoc type string\|null of overridden property baseInput\:\:\$type\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^PHPDoc type string\|null of property BaseFileInput\:\:\$caption is not covariant with PHPDoc type string of overridden property baseInput\:\:\$caption\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^PHPDoc type string\|null of property Select\:\:\$invalid_feedback is not covariant with PHPDoc type string of overridden property baseInput\:\:\$invalid_feedback\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^PHPDoc type string\|null of property inputSpinner\:\:\$addclass is not covariant with PHPDoc type string of overridden property baseInput\:\:\$addclass\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^Property inputMCE\:\:\$content_css \(string\|null\) does not accept list\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^Variable \$rules on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: includes/class.Base.php
+
+		-
+			message: '#^PHPDoc tag @return contains unresolvable type\.$#'
+			identifier: return.unresolvableType
+			count: 1
+			path: includes/class.Javas.php
+
+		-
+			message: '#^Access to an undefined property Job\:\:\$payload\.$#'
+			identifier: property.notFound
+			count: 1
+			path: includes/class.Job.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: includes/class.Job.php
+
+		-
+			message: '#^Variable \$itemsstr might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: includes/class.Notifications.php
+
+		-
+			message: '#^Variable \$menuAddCenter might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: includes/class.Sidebar.php
+
+		-
+			message: '#^Variable \$menuAddRight might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: includes/class.Sidebar.php
+
+		-
+			message: '#^Access to private property dataset\|datasetpdo\:\:\$_id\.$#'
+			identifier: property.private
+			count: 1
+			path: includes/class.Signature_pad.php
+
+		-
+			message: '#^Access to protected property dataset\|datasetpdo\:\:\$collection\.$#'
+			identifier: property.protected
+			count: 3
+			path: includes/class.Signature_pad.php
+
+		-
+			message: '#^Parameter &\$seen by\-ref type of method TablefIA\:\:run\(\) expects array\<string, true\>\|null, list\<string\> given\.$#'
+			identifier: parameterByRef.type
+			count: 1
+			path: includes/class.TablefIA.php
+
+		-
+			message: '#^Access to an undefined property User\:\:\$title\.$#'
+			identifier: property.notFound
+			count: 1
+			path: includes/class.User.php
+
+		-
+			message: '#^Method User\:\:__set\(\) with return type void returns true but should not return anything\.$#'
+			identifier: return.void
+			count: 1
+			path: includes/class.User.php
+
+		-
+			message: '#^Method User\:\:__unset\(\) with return type void returns true but should not return anything\.$#'
+			identifier: return.void
+			count: 1
+			path: includes/class.User.php
+
+		-
+			message: '#^Variable \$lines in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: includes/class.XMLS.php
+
+		-
+			message: '#^Call to method isRunning\(\) on an unknown class Cocur\\BackgroundProcess\\Cocur\\BackgroundProcess\\BackgroundProcess\.$#'
+			identifier: class.notFound
+			count: 4
+			path: includes/class.bgprocess.php
+
+		-
+			message: '#^Call to method stop\(\) on an unknown class Cocur\\BackgroundProcess\\Cocur\\BackgroundProcess\\BackgroundProcess\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/class.bgprocess.php
+
+		-
+			message: '#^Access to private property dataset\:\:\$_id\.$#'
+			identifier: property.private
+			count: 1
+			path: includes/class.embededArray.php
+
+		-
+			message: '#^Default value of the parameter \#1 \$options \(array\{\}\) of method embededArray\:\:__construct\(\) is incompatible with type array\{dataset\: dataset, field\: string, containerid\?\: string, dialogid\?\: string, template\?\: string, action\?\: string, onchange\?\: string, id\?\: string, \.\.\.\}\.$#'
+			identifier: parameter.defaultValue
+			count: 1
+			path: includes/class.embededArray.php
+
+		-
+			message: '#^Method nfIndexes\:\:required\(\) should return list\<array\{collection\: string, key\: array\<string, int\>, options\: array\<string, mixed\>\}\> but returns list\{0\: array\{collection\: ''users'', key\: array\{username\: 1\}, options\: array\{unique\: true\}\}, 1\: array\{collection\: ''pages'', key\: array\{path\: 1\}\}, 2\: array\{collection\: ''usersgroups'', key\: array\{name\: 1\}\}, 3\: array\{collection\: ''nfuristats'', key\: array\{ip\: 1, created_at\: 1\}\}, 4\: array\{collection\: ''nfuristats'', key\: array\{created_at\: 1, ip\: 1\}\}, 5\: array\{collection\: ''nfsecurityrules'', key\: array\{enabled\: 1\}\}, 6\: array\{collection\: ''usersgroups'', key\: array\{users\: 1, name\: 1\}\}, 7\: array\{collection\: ''nf_attempts'', key\: array\{ip\: 1\}\}, \.\.\.\}\.$#'
+			identifier: return.type
+			count: 1
+			path: includes/class.nfIndexes.php
+
+		-
+			message: '#^Binary operation "\." between ''\<div class\="cell\-md…'' and baseInput results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: includes/class.nfTableSchema.php
+
+		-
+			message: '#^Variable \$import on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: includes/class.nfTableSchema.php
+
+		-
+			message: '#^Access to an undefined property MongoDB\\Database\:\:\$nfmigrations\.$#'
+			identifier: property.notFound
+			count: 1
+			path: includes/class.nfUpgrader.php
+
+		-
+			message: '#^Variable \$nframework might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: includes/i18n/en-US.php
+
+		-
+			message: '#^Variable \$nframework might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: includes/i18n/es-MX.php
+
+		-
+			message: '#^Access to an undefined property User\:\:\$disabled\.$#'
+			identifier: property.notFound
+			count: 2
+			path: includes/include.php
+
+		-
+			message: '#^Access to an undefined property User\:\:\$sessions\.$#'
+			identifier: property.notFound
+			count: 2
+			path: includes/include.php
+
+		-
+			message: '#^Class PhpOffice\\PhpWord\\Element\\Paragraph not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/include.php
+
+		-
+			message: '#^Property class_nframework\:\:\$csss \(array\<string, string\>\) does not accept array\<int\|string, string\>\.$#'
+			identifier: assign.propertyType
+			count: 2
+			path: includes/include.php
+
+		-
+			message: '#^Property class_nframework\:\:\$jss \(array\<string, string\>\) does not accept array\<int\|string, string\>\.$#'
+			identifier: assign.propertyType
+			count: 2
+			path: includes/include.php
+
+		-
+			message: '#^Variable \$config might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: includes/include.php
+
+		-
+			message: '#^Variable \$m might not be defined\.$#'
+			identifier: variable.undefined
+			count: 7
+			path: includes/include.php
+
+		-
+			message: '#^Variable \$argv might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: includes/job_worker.php
+
+		-
+			message: '#^Variable \$config might not be defined\.$#'
+			identifier: variable.undefined
+			count: 4
+			path: includes/job_worker.php
+
+		-
+			message: '#^Variable \$m might not be defined\.$#'
+			identifier: variable.undefined
+			count: 4
+			path: includes/job_worker.php
+
+		-
+			message: '#^Variable \$argc might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: includes/listblocks.php
+
+		-
+			message: '#^Variable \$argv might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: includes/listblocks.php
+
+		-
+			message: '#^Variable \$config might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: includes/listblocks.php

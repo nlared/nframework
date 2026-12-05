@@ -9,7 +9,7 @@
  */
 class Javas
 {
-	/** @var array{general: string, resize: string, ready: string, scroll: string} Código por sección. */
+	/** @var array{general: string, resize: string, ready: string, scroll: string, initializecomponent: string, ready2: string} Código por sección. */
 	public array $js; // =['general'=>'','resize'=>'','ready'=>''];
 
 	/** @var bool true cuando ya se imprimió (__toString solo emite una vez). */
@@ -20,21 +20,22 @@ class Javas
 
 	public function __construct()
 	{
-		$this->js = ['general' => '', 'resize' => '', 'ready' => '', 'scroll' => ''];
+		$this->js = ['general' => '', 'resize' => '', 'ready' => '', 'scroll' => '', 'initializecomponent' => '', 'ready2' => ''];
 		// $this->docend=[];
 	}
 
 	/**
 	 * Agrega código a una sección: 'general' (se ejecuta al cargar el script), 'ready' (DOMContentLoaded / jQuery
-	 * ready), 'resize' (al cambiar el tamaño de la ventana, con retardo de 100 ms) o 'scroll'.
+	 * ready), 'resize' (al cambiar el tamaño de la ventana, con retardo de 100 ms) o 'scroll'. 'initializecomponent' y
+	 * 'ready2' se ejecutan en el ready, antes y después de 'ready'.
 	 *
 	 * @param string $jss Código JavaScript.
-	 * @param 'general'|'ready'|'resize'|'scroll' $seccion
+	 * @param 'general'|'ready'|'resize'|'scroll'|'initializecomponent'|'ready2' $seccion
 	 * @return void
 	 */
 	public function addjs($jss, $seccion = 'general')
 	{
-		$this->js[$seccion] .= $jss;
+		$this->js[$seccion] = ($this->js[$seccion] ?? '') . $jss;
 	}
 
 	/**
