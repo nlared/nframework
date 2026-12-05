@@ -29,12 +29,9 @@ Ver `docs/upgrades.php`.
 - `cfdiTiposDocumento()` convierte a double `Base`, `Importe`, `TotalImpuestosTrasladados` y
   `TotalImpuestosRetenidos`, en el comprobante y en cada concepto. `CFDI_TIPOS_VERSION` pasa a 2:
   `cfdiNormalizarPendientes()` vuelve a revisar todos los documentos.
-- La migración `20261202_cfdi_impuestos` agrega esos nodos a los comprobantes ya importados, leyéndolos de
-  `comprobantes/xmls/<RFC>/<UUID>.xml` (`cfdiReconstruir()`, `sat/cfdireconstruir.php`). Solo agrega lo que falta y
-  anota los que no tienen XML o no coinciden. En multisitio indique `--docroot`: si hay comprobantes y el document
-  root no tiene `comprobantes/xmls`, la migración falla y queda pendiente; si los XML ya no existen, cree esa carpeta
-  vacía para continuar. Para repetirla (por ejemplo tras recuperar XML), borre su registro de `nfmigrations`
-  (`_id: 'framework:20261202_cfdi_impuestos'`).
+- Los CFDI importados antes de esta versión no tenían `Impuestos` (ni los de cada concepto), `CfdiRelacionados` ni
+  `InformacionGlobal`. Normalizarlos o volver a importarlos no los agrega (se omiten los UUID existentes): si algún
+  sitio los necesita, se reconstruyen desde `comprobantes/xmls/<RFC>/<UUID>.xml`.
 - **Revise:** código que suponga que `Impuestos` está vacío o que `Conceptos.Concepto` no tiene nodos hijos.
   Buscar: `grep -rnE "tipos_version|cfdiNormalizarPendientes|sat_comprobantes" --include=*.php .`
 
