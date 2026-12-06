@@ -706,7 +706,7 @@ if ($dbOk) {
 		$errores[] = 'Excepción capturada: ' .  htmlspecialchars($e->getMessage());
 	}
 
-	// Lista única con el diagnóstico de Admin → Inicio (includes/class.nfIndexes.php).
+	// Lista única con el diagnóstico de Admin → Sistema (includes/class.nfIndexes.php).
 	require_once 'class.nfIndexes.php';
 	$indexes = nfIndexes::required($config);
 	// Migraciones de datos (upgrades/*.php del framework y del sitio): las que falten, una sola vez cada una.

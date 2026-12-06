@@ -32,11 +32,10 @@ $dataset=new dataset(
     'nameprefix'=>'data']
 );
 $noobfuscate=true;
-$developermode=true;
 
-$name=new inputText(['dataset'=>&$dataset,'field'=>'name','caption'=>'Name:','required'=>true]);
-$rule=new textarea(['dataset'=>&$dataset,'field'=>'rule','caption'=>'Code:','readonly'=>true]);
-$enabled=new inputCheckBox(['dataset'=>&$dataset,'field'=>'enabled','caption'=>'Enabled:','checkedvalue'=>true,'novalue'=>false]);
+$name=new inputText(['dataset'=>&$dataset,'field'=>'name','caption'=>'Nombre','required'=>true]);
+$rule=new textarea(['dataset'=>&$dataset,'field'=>'rule','caption'=>'Condición (se genera con el constructor de arriba)','readonly'=>true]);
+$enabled=new inputCheckBox(['dataset'=>&$dataset,'field'=>'enabled','caption'=>'Activa','checkedvalue'=>true,'novalue'=>false]);
 
 
 $base=[];
@@ -45,10 +44,18 @@ $datatable->Ajax([
     'id'=>'resultado',
     'db'=>$config['sitedb'],
     'collection'=>'nfuristats',
-    'header'=>'<th>Date</th><th>IP</th><th>Hostname</th><th>Path</th><th>Agent</th>',
+    'header'=>'<th>Fecha</th><th>IP</th><th>Host</th><th>Ruta</th><th>Agente</th>',
     'pipeline'=>$base,
     'columns'=>[
         'created_at','ip','host','path','agent'
+	],
+	// Las celdas son HTML: host, ruta y agente vienen del visitante.
+	'columnDefs'=>[
+		'0'=>['render'=>"type === 'display' && data ? new Date(data).toLocaleString('es-MX', {dateStyle: 'short', timeStyle: 'medium'}) : data"],
+		'1'=>['render'=>"type === 'display' ? \$('<i>').text(data == null ? '' : data).html() : data"],
+		'2'=>['render'=>"type === 'display' ? \$('<i>').text(data == null ? '' : data).html() : data"],
+		'3'=>['render'=>"type === 'display' ? \$('<i>').text(data == null ? '' : data).html() : data"],
+		'4'=>['render'=>"type === 'display' ? \$('<i>').text(data == null ? '' : data).html() : data"],
 	]
 ]);
 
@@ -70,7 +77,9 @@ $tablef=new Tablef([
 	]);
 if ($nframework->isAjax()) {
 	$nframework->usecommon=false;
-	if ($_POST['op']=='save') {        
+	if (!csrfValidate()) {
+		$result = ['error' => 'El formulario caducó, recargue la página.'];
+	} elseif (($_POST['op'] ?? '') == 'save') {        
         try {
             $result=[
                 'error'=>$dataset->save(),                
@@ -86,7 +95,8 @@ if ($nframework->isAjax()) {
 ?>
 <div class="container p-5">
 	<div class="box">
-		<div class="box-title">Rule</div>
+		<div class="box-title">Regla de detección</div>
+		<p class="nf-muted">Arme la condición y revise abajo qué peticiones coinciden antes de guardarla.</p>
 		<form action="excel.php">	
 			<?=$tablef?>
 			<?=$datatable;?>

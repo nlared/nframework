@@ -28,8 +28,8 @@ function parseDateInput(string $date): ?DateTimeImmutable
 $defaultStart = (new DateTimeImmutable('today'))->modify('-7 days');
 $defaultEnd = new DateTimeImmutable('today');
 
-$dateiniInput = $_GET['dateini'] ?? $defaultStart->format('Y-m-d');
-$dateendInput = $_GET['dateend'] ?? $defaultEnd->format('Y-m-d');
+$dateiniInput = is_string($_GET['dateini'] ?? null) ? $_GET['dateini'] : $defaultStart->format('Y-m-d');
+$dateendInput = is_string($_GET['dateend'] ?? null) ? $_GET['dateend'] : $defaultEnd->format('Y-m-d');
 
 $dateini = parseDateInput($dateiniInput);
 $dateend = parseDateInput($dateendInput);
@@ -47,9 +47,9 @@ $dateToUtcExclusive = new MongoDB\BSON\UTCDateTime($dateend->modify('+1 day')->g
 
 $collection = $m->{$config['sitedb']}->nfuristats;
 
-$methodFilter = strtoupper(trim((string) ($_GET['method'] ?? '')));
-$statusFilter = strtoupper(trim((string) ($_GET['status'] ?? '')));
-$blockedFilter = strtolower(trim((string) ($_GET['blocked'] ?? 'all')));
+$methodFilter = strtoupper(trim(is_string($_GET['method'] ?? null) ? $_GET['method'] : ''));
+$statusFilter = strtoupper(trim(is_string($_GET['status'] ?? null) ? $_GET['status'] : ''));
+$blockedFilter = strtolower(trim(is_string($_GET['blocked'] ?? null) ? $_GET['blocked'] : 'all'));
 
 $allowedMethods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 if ($methodFilter !== '' && !in_array($methodFilter, $allowedMethods, true)) {
@@ -103,14 +103,16 @@ if ($blockedFilter === 'only') {
 $queryMatch = count($matchClauses) === 1 ? $matchClauses[0] : ['$and' => $matchClauses];
 
 $dailyStats = [];
+$timezone = date_default_timezone_get();
 $dailyPipeline = [
     ['$addFields' => ['event_at' => ['$ifNull' => ['$created_at', '$createdAt']]]],
     ['$match' => $queryMatch],
     ['$group' => [
         '_id' => [
-            'year' => ['$year' => '$event_at'],
-            'month' => ['$month' => '$event_at'],
-            'day' => ['$dayOfMonth' => '$event_at'],
+            // Días en la zona horaria del servidor, igual que el rango de fechas (no en UTC).
+            'year' => ['$year' => ['date' => '$event_at', 'timezone' => $timezone]],
+            'month' => ['$month' => ['date' => '$event_at', 'timezone' => $timezone]],
+            'day' => ['$dayOfMonth' => ['date' => '$event_at', 'timezone' => $timezone]],
         ],
         'request_count' => ['$sum' => 1],
         'sessions' => ['$addToSet' => ['$ifNull' => ['$session_id', '']]],

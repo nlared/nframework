@@ -21,6 +21,20 @@ Ver `docs/upgrades.php`.
 
 # 2026.5
 
+## 2026-12-05 — Admin: Seguridad, Grupos y Estadísticas
+
+- Admin → Seguridad, Grupos y Estadísticas se rediseñaron. En Seguridad: la tabla de eventos y la vista previa de
+  una regla escapan ruta, host y User-Agent (antes un visitante podía inyectar HTML en el panel); las IPs se
+  bloquean con una duración y se guardan con `end` como fecha (editarlas a mano guardaba texto y rompía
+  `include.php` para esa IP); borrar o activar reglas y cargar las recomendadas pide CSRF
+  (`admin/site/loadrecomended.php` ya no existe); se quitó la casilla `blockips`, que nada leía. En Grupos ya no
+  se pueden borrar `admins` ni `developers`. Estadísticas agrupa los días en la zona horaria del servidor.
+- `/admin/` es ahora un panel de bienvenida: resumen (peticiones, sesiones activas, usuarios, bloqueos, cola), avisos
+  (migraciones pendientes, trabajos fallidos, MongoDB sin transacciones), tráfico de 14 días y accesos a cada
+  sección. El diagnóstico del servidor que estaba ahí pasó a **Admin → Sistema** (`/admin/system/`); la barra
+  lateral tiene los dos accesos. Los enlaces guardados a `/admin/` siguen funcionando.
+- **Revise:** nada en el código de los sitios.
+
 ## 2026-12-05 — Correcciones encontradas con PHPStan
 
 - `$nframework->wordOutPdf()` con `word_pdf_converter` distinto de `Dompdf` (`unoconv` o LibreOffice en

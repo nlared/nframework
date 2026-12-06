@@ -1279,7 +1279,7 @@ class nfTransactionAbort extends RuntimeException
 
 /**
  * Ejecuta $fn dentro de una transacción de MongoDB y hace commit, o aborta si falla. Requiere replica set
- * (ver nfMongoTopology() y el diagnóstico de Admin → Inicio).
+ * (ver nfMongoTopology() y el diagnóstico de Admin → Sistema).
  *
  * - $fn recibe la sesión (MongoDB\Driver\Session); toda operación de MongoDB que deba formar parte de la
  *   transacción lleva `['session' => $sesion]`. Los dataset de $datasets la reciben en mongo_session durante la
@@ -1313,7 +1313,7 @@ function nfTransaction(callable $fn, array $datasets = [], array $options = [], 
     global $m;
     $client ??= $m;
     if (!nfMongoTopology($client)['transactions']) {
-        throw new RuntimeException('MongoDB no admite transacciones: el servidor no es un replica set (o no es el primario). Vea Admin → Inicio → MongoDB.');
+        throw new RuntimeException('MongoDB no admite transacciones: el servidor no es un replica set (o no es el primario). Vea Admin → Sistema → MongoDB.');
     }
     $session = $client->startSession();
     $previous = [];

@@ -94,7 +94,7 @@ $dataset = new dataset(['collection' => $coleccion, '_id' => $id, 'nameprefix' =
 // _id de texto (p.ej. un RFC o un folio) en lugar de ObjectId.
 $dataset = new dataset(['collection' => $coleccion, '_id' => 'XAXX010101000', 'simpleid' => true, 'nameprefix' => 'data']);
 
-// Transacción (requiere replica set; Admin → Inicio → MongoDB indica cómo convertir un standalone).
+// Transacción (requiere replica set; Admin → Sistema → MongoDB indica cómo convertir un standalone).
 // Los dataset de la lista leen y escriben con la sesión; si el callback devuelve texto (errores de save())
 // o lanza una excepción, no se guarda nada. Las demás operaciones llevan ['session' => $sesion].
 $errores = nfTransaction(function ($sesion) use ($dataset, $coleccion) {

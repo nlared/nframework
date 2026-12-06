@@ -1,7 +1,7 @@
 <?php
 /**
  * Estado de la cola de trabajos (colección jobs) y de los procesos job_worker.php del servidor. Lo usan
- * Admin → Workers y el diagnóstico de Admin → Inicio.
+ * Admin → Workers y el diagnóstico de Admin → Sistema.
  *
  *   echo (new JobDashboard())->render();                 // pendientes, atrasados y fallidos por cola
  *   $workers = JobDashboard::workers();                  // procesos job_worker.php (lee /proc)

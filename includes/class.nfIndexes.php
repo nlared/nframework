@@ -2,7 +2,7 @@
 
 /**
  * Índices de MongoDB que el framework necesita en la base de cada sitio: una sola lista para el instalador
- * (nframework/test.php los crea) y para el diagnóstico de Admin → Inicio (avisa cuáles faltan).
+ * (nframework/test.php los crea) y para el diagnóstico de Admin → Sistema (avisa cuáles faltan).
  *
  * Agregue aquí cualquier índice nuevo; así el panel no reporta «Índices: Presentes» cuando falta alguno.
  *

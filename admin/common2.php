@@ -31,6 +31,12 @@ $sidemenu .= '
 	    </a>
     </li>
     <li class="slide">
+        <a href="/admin/" class="side-menu__item">
+            <span class="icon"><span class="mif-dashboard"></span></span>
+            <span class="caption">Panel</span>
+        </a>
+    </li>
+    <li class="slide">
     <a href="/admin/pages"  class="side-menu__item">
         <span class="icon"><span class="mif-files-empty"></span></span>
         <span class="caption">' . $nframework->language['pages'] . '</span>
@@ -81,7 +87,7 @@ $sidemenu .= '
         <span class="caption">' . $nframework->language['filemanager'] . '</span>
     </a></li>
     <li class="slide"><a href="/admin/statistics/" >
-        <span class="icon"><span class="mif-chart-bars"></span></span>
+        <span class="icon"><span class="mif-charts"></span></span>
         <span class="caption">' . $nframework->language['statistics'] . '</span>
     </a></li>
     <li class="slide"><a href="/admin/workers/" >
@@ -91,6 +97,10 @@ $sidemenu .= '
     <li class="slide"><a href="/admin/ai/" >
         <span class="icon"><span class="mif-lab"></span></span>
         <span class="caption">IA</span>
+    </a></li>
+    <li class="slide"><a href="/admin/system/" >
+        <span class="icon"><span class="mif-heartbeat"></span></span>
+        <span class="caption">Sistema</span>
     </a></li>
     <li class="slide"><a href="/admin/update/" >
         <span class="icon"><span class="mif-cloud-download"></span></span>
