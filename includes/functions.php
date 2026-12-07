@@ -117,6 +117,58 @@ function nfValidUploadFilename(string $filename, array $allowext = [], string $d
 }
 
 /**
+ * Convierte un tamaño de php.ini ('8M', '512K', '2G', '1048576') a bytes. '' o '0' = 0 (sin límite).
+ *
+ * @param string $value Valor tal como lo devuelve ini_get().
+ * @return int
+ */
+function nfIniBytes(string $value): int
+{
+    $value = trim($value);
+    if ($value === '' || !preg_match('/^(\d+)\s*([KMG]?)/i', $value, $match)) {
+        return 0;
+    }
+    $bytes = (int) $match[1];
+    return match (strtoupper($match[2])) {
+        'G' => $bytes * 1073741824,
+        'M' => $bytes * 1048576,
+        'K' => $bytes * 1024,
+        default => $bytes,
+    };
+}
+
+/**
+ * Mensaje para el usuario según el código de error de $_FILES[...]['error'] (UPLOAD_ERR_*), y detalle técnico
+ * (directiva de php.ini o causa en el servidor) para los desarrolladores.
+ *
+ * @param int $code UPLOAD_ERR_*.
+ * @param string|null $uploadMax Valor de upload_max_filesize; null = ini_get().
+ * @return array{error: string, detail: string} error = '' si $code es UPLOAD_ERR_OK.
+ */
+function nfUploadErrorMessage(int $code, ?string $uploadMax = null): array
+{
+    $uploadMax ??= (string) ini_get('upload_max_filesize');
+    $max = nfIniBytes($uploadMax) > 0 ? ' (máximo ' . formatSize(nfIniBytes($uploadMax), 0) . ')' : '';
+    return match ($code) {
+        UPLOAD_ERR_OK => ['error' => '', 'detail' => ''],
+        UPLOAD_ERR_INI_SIZE => ['error' => 'El archivo es más grande de lo que acepta el servidor' . $max . '.',
+            'detail' => 'UPLOAD_ERR_INI_SIZE: supera upload_max_filesize = ' . $uploadMax . ' de php.ini.'],
+        UPLOAD_ERR_FORM_SIZE => ['error' => 'El archivo es más grande de lo permitido.',
+            'detail' => 'UPLOAD_ERR_FORM_SIZE: supera MAX_FILE_SIZE del formulario.'],
+        UPLOAD_ERR_PARTIAL => ['error' => 'El archivo llegó incompleto; revise su conexión e intente de nuevo.',
+            'detail' => 'UPLOAD_ERR_PARTIAL: la conexión se cortó durante la subida.'],
+        UPLOAD_ERR_NO_FILE => ['error' => 'No se recibió ningún archivo.', 'detail' => 'UPLOAD_ERR_NO_FILE.'],
+        UPLOAD_ERR_NO_TMP_DIR => ['error' => 'El servidor no pudo recibir el archivo.',
+            'detail' => 'UPLOAD_ERR_NO_TMP_DIR: no existe la carpeta temporal (upload_tmp_dir / sys_temp_dir).'],
+        UPLOAD_ERR_CANT_WRITE => ['error' => 'El servidor no pudo recibir el archivo.',
+            'detail' => 'UPLOAD_ERR_CANT_WRITE: no se pudo escribir en la carpeta temporal (permisos o disco lleno).'],
+        UPLOAD_ERR_EXTENSION => ['error' => 'El servidor no pudo recibir el archivo.',
+            'detail' => 'UPLOAD_ERR_EXTENSION: una extensión de PHP detuvo la subida.'],
+        default => ['error' => 'El servidor no pudo recibir el archivo.', 'detail' => 'Código de error de subida ' . $code . '.'],
+    };
+}
+
+/**
  * true si $path está dentro de $base (o si no se puede determinar: ante la duda, se asume que sí).
  *
  * @param string $path Ruta a revisar (puede no existir).

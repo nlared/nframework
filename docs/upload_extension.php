@@ -2,7 +2,9 @@
 /*
  * Extensión de carga usada por files.php: uploadfile.php incluye este archivo y llama a las
  * funciones indicadas en 'onupload' y 'ondelete' con la ruta del archivo y la configuración del control.
- * Devuelven un valor que se envía al navegador en `onresult`.
+ * Devuelven un valor que se envía al navegador en `onresult`. Para avisar un error al usuario devuelva
+ * ['error' => 'texto'] (onupload además descarta el archivo); una excepción muestra un aviso genérico y,
+ * a los desarrolladores, la causa.
  */
 
 /**
@@ -20,8 +22,11 @@ function subir(string $archivo, array $opciones)
  */
 function borrar(string $archivo, array $opciones)
 {
-	if (!is_file($archivo) || !unlink($archivo)) {
-		return false;
+	if (!is_file($archivo)) {
+		return ['error' => 'El archivo «' . basename($archivo) . '» ya no existe.'];
+	}
+	if (!unlink($archivo)) {
+		throw new RuntimeException('unlink(' . $archivo . ') falló.');
 	}
 	file_put_contents(__DIR__ . '/tmp/cargas.log', date('c') . ' borrado ' . basename($archivo) . "\n", FILE_APPEND);
 	return true;

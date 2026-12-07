@@ -128,6 +128,24 @@ PHP) ?>
 		<li>Guarde estos archivos en una carpeta sin acceso web y entréguelos con <code>download</code> (que los sirve como descarga), nunca enlazándolos directamente.</li>
 	</ul>
 
+	<h3 id="errores">Errores</h3>
+	<p>Cualquier falla al listar, subir, borrar o descargar se le muestra al usuario: un diálogo y el mensaje bajo el control (<code>#{id}_error</code>). Si en una tanda fallan varios archivos, el diálogo los junta. Los usuarios del grupo <code>developers</code> ven además el detalle técnico (ruta, directiva de <code>php.ini</code>, excepción con archivo y línea, o el código HTTP y la respuesta cuando no llegó JSON); los errores del servidor se registran también con <code>error_log()</code>.</p>
+	<ul>
+		<li>Del usuario: nombre con caracteres no permitidos, tamaño (<code>sizelimit</code>, <code>upload_max_filesize</code>, <code>post_max_size</code> o <code>client_max_body_size</code> de nginx → 413), límite de archivos, tiempo agotado, sesión caducada, sin conexión.</li>
+		<li>Del servidor o la configuración: carpeta inexistente sin <code>create_dir</code>, sin permiso de escritura, <code>extension</code> que no existe, función <code>onupload</code>/<code>ondelete</code> que no está definida, excepción dentro de ellas.</li>
+	</ul>
+	<p>Para rechazar un archivo desde el servidor, <code>onupload</code> u <code>ondelete</code> devuelven <code>['error' => 'texto']</code>: el texto se muestra al usuario y, en <code>onupload</code>, el archivo se descarta. Una excepción muestra un aviso genérico y su causa solo a los desarrolladores.</p>
+	<?= docCode(<<<'PHP'
+function subir(string $archivo, array $opciones)
+{
+    if (mime_content_type($archivo) !== 'application/pdf') {
+        return ['error' => 'Solo se aceptan PDF.'];   // el usuario lo ve; el archivo se borra
+    }
+    return ['ok' => true];                            // llega al navegador en data.onresult
+}
+PHP) ?>
+	<p>En el navegador: <code>nfFileUploadReport(id, data)</code> muestra el error de una respuesta (devuelve <code>true</code> si lo había) y <code>nfFileUploadFail(id, jqXHR, textStatus, errorThrown)</code> el de una petición fallida, por si arma sus propias llamadas a <code>/nframework/uploadfile.php</code>. En <code>inputFile</code>, <code>onDone</code> solo se ejecuta si no hubo error.</p>
+
 	<h3>Opciones</h3>
 	<table class="table striped compact">
 		<thead><tr><th>Opción</th><th>Descripción</th></tr></thead>
@@ -140,8 +158,8 @@ PHP) ?>
 			<tr><td><code>mode</code></td><td><code>input</code> (por defecto), <code>drop</code> o <code>button</code>.</td></tr>
 			<tr><td><code>countlimit</code>, <code>sizelimit</code></td><td>Solo <code>inputFiles</code>: máximo de archivos y bytes por archivo.</td></tr>
 			<tr><td><code>limit_time_start</code>, <code>limit_time_end</code></td><td>Ventana (timestamps) en la que se aceptan cargas. Por defecto 30 minutos.</td></tr>
-			<tr><td><code>extension</code> + <code>onupload</code>, <code>ondelete</code></td><td>Archivo PHP y funciones del servidor. <code>onupload</code> se llama después de guardar; <code>ondelete</code> sustituye al borrado estándar, así que debe eliminar el archivo. Lo que devuelven llega al navegador en <code>onresult</code>.</td></tr>
-			<tr><td><code>onDone</code></td><td>JavaScript que se ejecuta en el navegador al terminar la carga.</td></tr>
+			<tr><td><code>extension</code> + <code>onupload</code>, <code>ondelete</code></td><td>Archivo PHP y funciones del servidor. <code>onupload</code> se llama después de guardar; <code>ondelete</code> sustituye al borrado estándar, así que debe eliminar el archivo. Lo que devuelven llega al navegador en <code>onresult</code>; <code>['error' => 'texto']</code> se muestra como error (ver <a href="#errores">Errores</a>).</td></tr>
+			<tr><td><code>onDone</code></td><td>JavaScript que se ejecuta en el navegador al terminar la carga (en <code>inputFile</code>, solo si no hubo error).</td></tr>
 		</tbody>
 	</table>
 </div>

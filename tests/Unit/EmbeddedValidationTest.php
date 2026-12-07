@@ -17,7 +17,9 @@ class EmbeddedValidationTest extends TestCase
 
         $GLOBALS['nframework'] = new class {
             public array $onces = [];
-            public array $language = ['Drag files here to upload' => 'Drag files here to upload'];
+            public array $javasonce = [];
+            public string $api_path = '/var/www/nframework';
+            public array $language = ['Drag files here to upload' => 'Drag files here to upload', 'Drag file here to upload' => 'Drag file here to upload'];
             public function addjqueryui(): void {}
             public function addfileupload(): void {}
         };
@@ -213,6 +215,35 @@ class EmbeddedValidationTest extends TestCase
         // El JS debe llevar el escape \n (barra + n), no un salto de línea real que rompería la cadena.
         $this->assertStringContainsString("errormsg ? '\\n' : ''", $generatedJs);
         $this->assertStringNotContainsString("errormsg ? '\n' : ''", $generatedJs);
+    }
+
+    public function testFileControlsShowUploadErrors(): void
+    {
+        $GLOBALS['developermode'] = false;
+        $files = (string) new \inputFiles(['id' => 'docs', 'name' => 'docs', 'dir' => '/tmp/docs']);
+        $file = (string) new \inputFile(['id' => 'foto', 'name' => 'foto', 'path' => '/tmp/foto.png']);
+
+        // Contenedor del mensaje bajo cada control.
+        $this->assertStringContainsString('id="docs_error"', $files);
+        $this->assertStringContainsString('id="foto_error"', $file);
+
+        // El JS compartido se registra una sola vez; sin developermode no muestra detalles.
+        $once = $GLOBALS['nframework']->javasonce['nfFileUpload'];
+        $this->assertStringStartsWith('window.nfFileUploadDev = false;', $once);
+        $this->assertStringContainsString('window.nfFileUploadFail', $once);
+
+        $js = implode("\n", $GLOBALS['javas']->js);
+        $this->assertStringContainsString('fail: function (e, data)', $js);
+        $this->assertStringContainsString('nfFileUploadReport(id, data.result)', $js);
+        // Borrar desde la lista de inputFiles y desde inputFile reporta el error.
+        $this->assertStringContainsString('nfFileDeleteRow(', $js);
+        $this->assertStringContainsString("nfFileUploadFail('foto'", $js);
+
+        $GLOBALS['nframework']->javasonce = [];
+        $GLOBALS['developermode'] = true;
+        (string) new \inputFiles(['id' => 'docs2', 'name' => 'docs2', 'dir' => '/tmp/docs']);
+        $this->assertStringStartsWith('window.nfFileUploadDev = true;', $GLOBALS['nframework']->javasonce['nfFileUpload']);
+        unset($GLOBALS['developermode']);
     }
 
     public function testFileUploadSessionCanBeReusedForSameControlId(): void

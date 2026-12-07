@@ -315,6 +315,29 @@ class FunctionsTest extends TestCase
         $this->assertSame('test@example.org', $mail->From);
     }
 
+    public function testIniBytes(): void
+    {
+        $this->assertSame(8 * 1048576, nfIniBytes('8M'));
+        $this->assertSame(512 * 1024, nfIniBytes('512k'));
+        $this->assertSame(2 * 1073741824, nfIniBytes('2G'));
+        $this->assertSame(1048576, nfIniBytes('1048576'));
+        $this->assertSame(0, nfIniBytes(''));
+        $this->assertSame(0, nfIniBytes('abc'));
+    }
+
+    public function testUploadErrorMessageGivesUserTextAndTechnicalDetail(): void
+    {
+        $this->assertSame(['error' => '', 'detail' => ''], nfUploadErrorMessage(UPLOAD_ERR_OK, '2M'));
+        $ini = nfUploadErrorMessage(UPLOAD_ERR_INI_SIZE, '2M');
+        $this->assertStringContainsString('máximo 2MB', $ini['error']);
+        $this->assertStringContainsString('upload_max_filesize = 2M', $ini['detail']);
+        // Las causas del servidor no exponen detalles en el mensaje del usuario.
+        $tmp = nfUploadErrorMessage(UPLOAD_ERR_CANT_WRITE, '2M');
+        $this->assertStringNotContainsString('UPLOAD_ERR', $tmp['error']);
+        $this->assertStringContainsString('UPLOAD_ERR_CANT_WRITE', $tmp['detail']);
+        $this->assertNotSame('', nfUploadErrorMessage(99, '2M')['error']);
+    }
+
     public function testUploadFilenameRejectsProtectedExtensionsByDefault(): void
     {
         $this->assertTrue(nfValidUploadFilename('foto.jpg'));

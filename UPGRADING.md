@@ -21,6 +21,27 @@ Ver `docs/upgrades.php`.
 
 # 2026.5
 
+## 2026-12-07 — inputFile / inputFiles muestran siempre los errores
+
+- Antes, casi cualquier falla al subir, listar o borrar quedaba en silencio: `data.error` llegaba pero nadie lo
+  mostraba, y una respuesta que no era JSON (413 de nginx por `client_max_body_size`, `post_max_size`, error 500,
+  sesión caducada, sin conexión) no tenía manejador. Ahora el usuario ve un diálogo y el mensaje bajo el control
+  (`#{id}_error`); el grupo `developers` ve además el detalle técnico (campo `detail` de la respuesta). Los errores
+  del servidor se registran con `error_log()`.
+- Mensajes nuevos y más claros en `/nframework/uploadfile.php` (nombre rechazado y por qué, tamaño con el máximo,
+  límite de archivos, tiempo agotado, carpeta inexistente sin `create_dir`, sin permiso de escritura, `extension` o
+  funciones que no existen). Las excepciones de `onupload`/`ondelete`/`onlist` ya no rompen la respuesta.
+- `onupload`/`ondelete` pueden devolver `['error' => 'texto']` para rechazar: se muestra al usuario y, en
+  `onupload`, el archivo se borra.
+- `inputFile`: borrar respondía siempre «Nombre de archivo inválido» y no borraba; ya funciona. `onDone` ya no se
+  ejecuta cuando la subida falló.
+- `inputFiles`: «Descargar» y «Ver» abrían `/nframework/download.php`, que no existía (404). Ya existe: entrega
+  solo archivos del control registrado en la sesión; «Ver» muestra en el navegador imágenes, PDF, texto, audio y
+  video, y descarga lo demás.
+- **Revise:** funciones `ondelete` del sitio que devuelven `false` al fallar (antes no se avisaba; devuelva
+  `['error' => '...']` o lance una excepción), y `onDone` de `inputFile` que muestre su propio aviso de error.
+  Buscar: `grep -rn "'ondelete'\|'onDone'" --include=*.php .`
+
 ## 2026-12-05 — Admin: Seguridad, Grupos y Estadísticas
 
 - Admin → Seguridad, Grupos y Estadísticas se rediseñaron. En Seguridad: la tabla de eventos y la vista previa de

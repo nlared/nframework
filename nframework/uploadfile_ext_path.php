@@ -1,11 +1,22 @@
 <?php
+// Funciones de inputFile (un archivo con ruta fija extensioninfo.path). Un fallo lanza una excepción:
+// /nframework/uploadfile.php muestra un aviso al usuario y la causa a los desarrolladores.
 function onupload($filename, $upload)
 {
-	rename($filename, $upload['extensioninfo']['path']);
+	$path = $upload['extensioninfo']['path'];
+	if ($filename !== $path && !rename($filename, $path)) {
+		$last = error_get_last();
+		@unlink($filename);
+		throw new RuntimeException('rename(' . $filename . ', ' . $path . ') falló' . ($last ? ': ' . $last['message'] : '') . '.');
+	}
 }
 function ondelete($filename, $upload): void
 {
-	unlink($upload['extensioninfo']['path']);
+	$path = $upload['extensioninfo']['path'];
+	if (is_file($path) && !unlink($path)) {
+		$last = error_get_last();
+		throw new RuntimeException('unlink(' . $path . ') falló' . ($last ? ': ' . $last['message'] : '') . '.');
+	}
 }
 function onlist($upload)
 {

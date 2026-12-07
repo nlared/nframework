@@ -296,8 +296,9 @@ $(document).ready(function() {
 			data: "mid="+mid, 
 			dataType: 'json',
 			success: function(data) {
+				// inputFile/inputFiles cargan su propia lista y muestran sus errores (nfFileUploads).
+				if (window.nfFileUploads && nfFileUploads[mid]) { return; }
 				nfFileMakeTable(mid, data);
-				
 			}
 		});
     });

@@ -2322,6 +2322,97 @@ abstract class BaseFileInput extends baseInput
 
         $nframework->addjqueryui();
         $nframework->addfileupload();
+        self::errorScript();
+    }
+
+    /**
+     * JS compartido (una vez por página) que muestra los errores de /nframework/uploadfile.php: el mensaje en un
+     * diálogo y bajo el control ({id}_error), y para el grupo developers el detalle técnico (campo detail de la
+     * respuesta, o el código HTTP y el cuerpo cuando la respuesta no es JSON: 413, 500, sin conexión...).
+     *
+     * En el navegador: nfFileUploadReport(id, data) devuelve true si data trae error y lo muestra;
+     * nfFileUploadFail(id, jqXHR, textStatus, errorThrown) para peticiones que fallaron.
+     *
+     * @global class_nframework $nframework
+     * @global bool $developermode
+     * @return void
+     */
+    public static function errorScript(): void
+    {
+        global $nframework, $developermode;
+        if (isset($nframework->javasonce['nfFileUpload'])) {
+            return;
+        }
+        $nframework->javasonce['nfFileUpload'] = 'window.nfFileUploadDev = ' . json_encode(!empty($developermode)) . ";\n" . <<<'JS'
+window.nfFileUploads = window.nfFileUploads || {};
+window.nfFileUploadBatch = window.nfFileUploadBatch || {};
+window.nfFileUploadEsc = function (text) { return $('<div>').text(text == null ? '' : String(text)).html(); };
+window.nfFileUploadDialog = function (errors) {
+	var html = '';
+	errors.forEach(function (e) {
+		html += '<p>' + nfFileUploadEsc(e.message) + '</p>';
+		if (e.detail) {
+			html += '<pre style="text-align:left;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow:auto;font-size:.8em">' + nfFileUploadEsc(e.detail) + '</pre>';
+		}
+	});
+	if (typeof Swal !== 'undefined') {
+		Swal.fire({icon: 'error', title: errors.length > 1 ? 'Hubo errores con los archivos' : 'Error con el archivo', html: html});
+	} else {
+		alert(errors.map(function (e) { return e.message + (e.detail ? '\n' + e.detail : ''); }).join('\n\n'));
+	}
+};
+window.nfFileUploadShowError = function (id, message, detail) {
+	var box = $('#' + id + '_error');
+	box.append($('<div>').text(message)).prop('hidden', false);
+	var error = {message: message, detail: nfFileUploadDev ? (detail || '') : ''};
+	if (error.detail) { console.error('nframework upload [' + id + ']: ' + error.detail); }
+	if (nfFileUploadBatch[id]) {
+		nfFileUploadBatch[id].push(error);   // se muestran juntos al terminar la tanda (fileuploadstop)
+	} else {
+		nfFileUploadDialog([error]);
+	}
+};
+window.nfFileUploadReport = function (id, data) {
+	if (!data || typeof data !== 'object') {
+		nfFileUploadShowError(id, 'El servidor respondió algo inesperado; intente de nuevo.', 'Respuesta: ' + JSON.stringify(data));
+		return true;
+	}
+	if (!data.error) { return false; }
+	nfFileUploadShowError(id, data.error, data.detail);
+	return true;
+};
+window.nfFileUploadFail = function (id, jqXHR, textStatus, errorThrown) {
+	if (textStatus === 'abort' || errorThrown === 'abort') { return; }
+	var status = jqXHR ? jqXHR.status : 0;
+	var json = jqXHR && jqXHR.responseJSON;
+	if (status === 200 && json && json.error) { nfFileUploadReport(id, json); return; }
+	var message;
+	if (status === 0) {
+		message = 'No hubo respuesta del servidor; revise su conexión e intente de nuevo.';
+	} else if (status === 413) {
+		message = 'El archivo es más grande de lo que acepta el servidor.';
+	} else if (status === 401 || status === 403) {
+		message = 'No tiene permiso o su sesión caducó; recargue la página.';
+	} else if (status === 200) {
+		message = 'El servidor respondió algo inesperado; intente de nuevo. Si continúa, avise al administrador.';
+	} else {
+		message = 'No se pudo completar la operación con el archivo (error ' + status + '). Si continúa, avise al administrador.';
+	}
+	var body = jqXHR && typeof jqXHR.responseText === 'string' ? jqXHR.responseText : '';
+	nfFileUploadShowError(id, message, 'HTTP ' + status + ' ' + (textStatus || '') + (errorThrown ? ' (' + errorThrown + ')' : '')
+		+ (body ? '\n' + body.substring(0, 3000) : ''));
+};
+window.nfFileUploadClear = function (id) { $('#' + id + '_error').empty().prop('hidden', true); };
+window.nfFileDeleteRow = function (id, file) {
+	nfFileUploadClear(id);
+	$.ajax({url: '/nframework/uploadfile.php', method: 'POST', dataType: 'json', data: {'delete': true, mid: id, file: file}})
+		.done(function (data) {
+			nfFileUploadReport(id, data);
+			if (data && data.files && nfFileUploads[id]) { nfFileUploads[id](data); }
+		})
+		.fail(function (jqXHR, textStatus, errorThrown) { nfFileUploadFail(id, jqXHR, textStatus, errorThrown); });
+};
+JS;
     }
 
     /**
@@ -2354,18 +2445,29 @@ abstract class BaseFileInput extends baseInput
     }
 
     /**
+     * Conecta jQuery File Upload al control: carga la lista inicial, sube, y muestra cualquier error
+     * (respuesta con error o petición fallida) con nfFileUploadReport()/nfFileUploadFail().
+     *
      * @global Javas $javas
+     * @param bool $refreshOnError true = llamar nffileupload_{id}() aunque la respuesta traiga error.
+     * @return void
      */
-    protected function addBaseJavaScript(): void
+    protected function addBaseJavaScript(bool $refreshOnError = true): void
     {
         global $javas;
 
+        $refresh = $refreshOnError ? 'true' : 'false';
         $javas->addjs(<<<JS
             (function(){
+                var id = '{$this->id}';
                 var inputId = '#{$this->id}';
                 var progressId = '#{$this->id}_progress';
                 var \$input = $(inputId);
                 var \$progress = $(progressId);
+                // Con error, inputFiles redibuja la lista (refleja lo que sí quedó); inputFile no corre onDone.
+                var refreshOnError = {$refresh};
+
+                nfFileUploads[id] = nffileupload_{$this->id};
 
                 if (\$input.length) {
                     \$input.off('.nfFileUpload');
@@ -2381,11 +2483,14 @@ abstract class BaseFileInput extends baseInput
                 $.ajax({
                     url: '/nframework/uploadfile.php',
                     method: "POST",
-                    data: "mid={$this->id}",
-                    dataType: 'json',
-                    success: function(data) {
+                    data: {mid: id},
+                    dataType: 'json'
+                }).done(function(data) {
+                    if (!nfFileUploadReport(id, data) || (refreshOnError && data && data.files)) {
                         nffileupload_{$this->id}(data);
                     }
+                }).fail(function(jqXHR, textStatus, errorThrown) {
+                    nfFileUploadFail(id, jqXHR, textStatus, errorThrown);
                 });
 
                 \$progress.hide();
@@ -2393,11 +2498,17 @@ abstract class BaseFileInput extends baseInput
                     url: '/nframework/uploadfile.php',
                     dataType: "json",
                     done: function (e, data) {
-                        nffileupload_{$this->id}(data.result);
+                        if (!nfFileUploadReport(id, data.result) || (refreshOnError && data.result && data.result.files)) {
+                            nffileupload_{$this->id}(data.result);
+                        }
                         try {
                             \$input.val('');
                             \$input.trigger('change');
                         } catch (e) {}
+                    },
+                    fail: function (e, data) {
+                        \$progress.hide();
+                        nfFileUploadFail(id, data.jqXHR, data.textStatus, data.errorThrown);
                     },
                     progressall: function (e, data) {
                         var progress = parseInt(data.loaded / data.total * 100, 10);
@@ -2408,14 +2519,31 @@ abstract class BaseFileInput extends baseInput
                             \$progress.attr("data-value", progress);
                         }
                     }
-                }).bind("fileuploadcompleted", function(e, data) {
-                    console.log("eventFinished");
+                }).on("fileuploadstart.nfFileUpload", function () {
+                    nfFileUploadClear(id);
+                    nfFileUploadBatch[id] = [];
+                }).on("fileuploadstop.nfFileUpload", function () {
+                    var errors = nfFileUploadBatch[id] || [];
+                    delete nfFileUploadBatch[id];
+                    \$progress.hide();
+                    if (errors.length) {
+                        nfFileUploadDialog(errors);
+                    }
                 }).prop("disabled", !$.support.fileInput)
                   .parent().addClass($.support.fileInput ? undefined : "disabled");
 
                 \$input.data('nf-fileupload-bound', true);
             })();
         JS, 'ready');
+    }
+
+    /**
+     * Contenedor de los mensajes de error bajo el control (lo llena nfFileUploadShowError()).
+     */
+    protected function getErrorHtml(): string
+    {
+        return '<div id="' . $this->id . '_error" class="nf-file-error" role="alert" hidden'
+            . ' style="color:var(--nf-danger, #c0392b);font-size:.875em;margin-top:.25rem"></div>';
     }
 
     protected function getCaptureAttr(): string
@@ -2474,17 +2602,23 @@ class inputFile extends BaseFileInput
                 {$this->onDelete}
             }
             function {$this->id}_delete() {
-                var posting = jQuery.post('/nframework/uploadfile.php', {
-                    'delete': true,
-                    'mid': '{$this->id}'                
-                },
-                function(data) {
-                    nffiledelete_{$this->id}(data);
-                }, "json");
+                nfFileUploadClear('{$this->id}');
+                jQuery.ajax({
+                    url: '/nframework/uploadfile.php',
+                    method: 'POST',
+                    dataType: 'json',
+                    data: {'delete': true, 'mid': '{$this->id}'}
+                }).done(function(data) {
+                    if (!nfFileUploadReport('{$this->id}', data)) {
+                        nffiledelete_{$this->id}(data);
+                    }
+                }).fail(function(jqXHR, textStatus, errorThrown) {
+                    nfFileUploadFail('{$this->id}', jqXHR, textStatus, errorThrown);
+                });
             }
         JS, 'general');
 
-        $this->addBaseJavaScript();
+        $this->addBaseJavaScript(false);
 
         // Build mode attributes
         /*$modeAttrs = '';
@@ -2513,6 +2647,7 @@ class inputFile extends BaseFileInput
                     data-button-title="<span class='mif-folder'></span>"
                     data-form-data='{"mid":"{$this->id}"}' />
                 <div data-role="progress" id="{$this->id}_progress" data-type="buffer" data-value="0" data-buffer="100" data-small="true"></div>
+                {$this->getErrorHtml()}
             </p>
         HTML;
     }
@@ -2540,7 +2675,7 @@ class inputFiles extends BaseFileInput
             html += '<td>' + file.name + '</td>';
             html += '<td>' + (data.download === true ? '<a href="javascript:nfFileDownload(\'' + id + '\',\'' + file.name + '\')"><span class="mif-download">Descargar</span></a>' : 'Sin permiso') + '</td>';
             html += '<td>' + (data.preview === true ? '<a href="javascript:nfFilePreview(\'' + id + '\',\'' + file.name + '\')"><span class="mif-eye">Ver</span></a>' : 'Sin permiso') + '</td>';
-            html += '<td>' + (data.delete === true ? '<a href="javascript:if(confirm(\'Are you sure you want to delete?\')){nfFileDeleteTable(\'' + id + '\',\'' + file.name + '\')}"><span class="mif-cross"></span> Eliminar</a><br>' : 'Sin permiso<br>') + '</td>';
+            html += '<td>' + (data.delete === true ? '<a href="javascript:if(confirm(\'Are you sure you want to delete?\')){nfFileDeleteRow(\'' + id + '\',\'' + file.name + '\')}"><span class="mif-cross"></span> Eliminar</a><br>' : 'Sin permiso<br>') + '</td>';
             html += '</tr>';
         });
         html += '</tbody></table></div>';
@@ -2596,6 +2731,7 @@ class inputFiles extends BaseFileInput
                     data-mode="{$this->mode}"
                     data-button-title="<span class='mif-folder'></span>"
                     data-form-data='{"mid":"{$this->id}"}' />
+                {$this->getErrorHtml()}
                 <div id="{$this->id}_list"></div>
                 <div data-role="progress" id="{$this->id}_progress" data-type="buffer" data-value="0" data-buffer="100" data-small="true"></div>
             </p>
