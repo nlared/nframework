@@ -254,7 +254,16 @@ try {
             $filter = ['_id' => ($info['simpleid'] ? $info['_id'] : tomongoid($info['_id']))];
             if (!embeddedHasPosition($dataset, $field, $pos)) {
                 // Elemento nuevo: $push crea el arreglo si no existe ($set con 'campo.0.x' crearía un objeto {"0": ...}).
-                $m->{$info['database']}->{$info['collection']}->updateOne($filter, ['$push' => [$field => $item]], ['upsert' => true]);
+                $coll = $m->{$info['database']}->{$info['collection']};
+                if (get_data($data, $field) !== null && $coll->countDocuments($filter + [$field => ['$type' => 'array']]) === 0) {
+                    // Datos antiguos guardados como objeto {"0": {...}}: $push falla ("must be an array but is of type object").
+                    if (preg_match('/(^|\.)\d+(\.|$)/', $field)) {
+                        throw new InvalidArgumentException('El campo ' . $field . ' está guardado como objeto y no como arreglo.');
+                    }
+                    // Lo convierte en arreglo conservando el orden y los tipos BSON de cada elemento.
+                    $coll->updateOne($filter, [['$set' => [$field => ['$map' => ['input' => ['$objectToArray' => '$' . $field], 'in' => '$$this.v']]]]]);
+                }
+                $coll->updateOne($filter, ['$push' => [$field => $item]], ['upsert' => true]);
             } else {
                 $m->{$info['database']}->{$info['collection']}->updateOne($filter, ['$set' => $set], ['upsert' => true]);
             }
