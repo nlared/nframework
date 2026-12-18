@@ -21,6 +21,16 @@ Ver `docs/upgrades.php`.
 
 # 2026.5
 
+## 2026-12-18 — Admin → Notificaciones
+
+- Sección nueva `/admin/push/` (barra lateral y panel): envía notificaciones push a usuarios, grupos, dispositivos,
+  a todos los suscritos o a los usuarios que liste una consulta con IA (`TablefIA` sobre `users`, uso `admin.push`).
+  Muestra cuántos usuarios y dispositivos alcanzará antes de enviar; con más de 300 dispositivos encola `nfPushJob`.
+  Historial en la colección nueva `nfpushlog` (índice en `nframework/test.php`).
+- `TablefIA` lanza en el navegador el evento `tablefia:result` con la consulta mostrada. `nfPush::sendToDevices()`,
+  `nfPush::deviceIds()` y `nfPush::idsFromRows()` son nuevos.
+- **Revise:** nada en el código de los sitios. Para enviar en cola hace falta un worker de la cola `default`.
+
 ## 2026-12-18 — Notificaciones push en la aplicación instalada (PWA)
 
 - La plantilla enlaza el manifest (`<link rel="manifest" href="/nf.webmanifest">`) y un ícono de 180 px para iOS.

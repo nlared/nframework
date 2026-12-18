@@ -80,6 +80,9 @@ nfPush::queue($idsDeUsuarios, ['title' => 'Aviso', 'body' => 'Hay una actualizac
 // Opciones: ttl (segundos que el servicio guarda el mensaje si el dispositivo está apagado; 1 día por omisión),
 // urgency (very-low|low|normal|high) y topic (solo el último mensaje con el mismo topic espera en el servicio).
 nfPush::send($id, 'Texto simple: es el cuerpo', ['ttl' => 600, 'urgency' => 'high']);
+
+// Solo a ciertos dispositivos (_id de endpoints, p. ej. de nfPush::devices($userId)).
+nfPush::sendToDevices([$idDispositivo], ['title' => 'Prueba']);
 PHP) ?>
 	<table class="table compact">
 		<thead><tr><th>Clave del mensaje</th><th></th></tr></thead>
@@ -108,6 +111,16 @@ window.addEventListener('nf:push', function (e) {   // llegó una con el sitio a
     console.log(e.detail.title, e.detail.data);
 });
 JS, 'javascript') ?>
+
+	<h3>Desde el panel</h3>
+	<p><a href="/admin/push/">Admin → Notificaciones</a> envía un mensaje (título, texto, enlace, imagen, tag, número en el ícono, urgencia y vigencia) a:</p>
+	<ul>
+		<li><b>Usuarios</b> o <b>grupos</b> elegidos: todos sus dispositivos suscritos.</li>
+		<li><b>Dispositivos</b> concretos (<code>nfPush::sendToDevices()</code>).</li>
+		<li><b>Todos los suscritos</b>.</li>
+		<li><b>Filtro con IA</b>: un <a href="tablefia.php"><code>TablefIA</code></a> sobre <code>users</code> (con sus grupos y dispositivos; contraseñas, sesiones y tokens ocultos) convierte «usuarios del grupo ventas con Android» en una consulta. Se envía a los usuarios que liste (columna <code>_id</code>); el servidor valida y ejecuta de nuevo la consulta guardada al enviar. Requiere un proveedor en Admin → IA.</li>
+	</ul>
+	<p>Antes de enviar muestra cuántos usuarios y dispositivos alcanzará. Hasta 300 dispositivos se envía en la misma petición y se ve el resultado; con más, se encola en lotes (<code>nfPushJob</code>, cola <code>default</code>). Cada envío queda en la colección <code>nfpushlog</code> y en el historial de la página.</p>
 
 	<h3>iPhone y iPad</h3>
 	<p>Safari en iOS/iPadOS 16.4 o posterior solo da notificaciones a la <b>aplicación agregada a la pantalla de inicio</b> (Compartir → «Agregar a pantalla de inicio»), no a la pestaña de Safari. Por eso el botón dice «Agregue el sitio a la pantalla de inicio…» en Safari y se activa al abrir la app. El sitio necesita HTTPS y el manifest enlazado (<code>$nframework->manifest</code>, por omisión <code>/nf.webmanifest</code>; <code>''</code> si el sitio enlaza el suyo).</p>

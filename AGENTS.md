@@ -301,7 +301,8 @@ Dentro de rutas está además `$twig` (plantillas de `nframework/templates`). **
 - **Notificaciones push (PWA)**: `nfPush::send($usuarios, ['title', 'body', 'url', 'tag', 'count'])` o `nfPush::queue()`
   (cola `default`, `nfPushJob`) a todos los dispositivos suscritos del usuario (colección `endpoints`). El usuario las
   activa con `nfPush::button()` (menú del usuario, `/account/notifications`); llaves VAPID automáticas. En iOS solo con
-  el sitio agregado a la pantalla de inicio. Ver `docs/push.php`.
+  el sitio agregado a la pantalla de inicio. Admin → Notificaciones (`/admin/push/`) envía por usuario, grupo,
+  dispositivo o con un filtro de IA (`TablefIA` sobre `users`). Ver `docs/push.php`.
 - **IA**: `nfAI::json(nfAI::provider(), $sistema, $mensaje, $jsonSchema)` → `['data', 'usage', 'model']` con el proveedor
   de Admin → IA (Anthropic por SDK; OpenAI, Gemini y compatibles —Ollama, LM Studio, vLLM, OpenRouter...— por HTTP).
   Las llaves se guardan cifradas con `ai_key` de `config.php` o como `env:VAR`. Valide `data`. Ver `docs/ai.php`.

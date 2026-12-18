@@ -117,6 +117,24 @@ class NfPushTest extends TestCase
         $this->assertSame(hash('sha256', 'https://a'), \nfPush::id('https://a'));
     }
 
+    public function testDeviceIds(): void
+    {
+        $a = str_repeat('a', 64);
+        $this->assertSame([$a], \nfPush::deviceIds([$a, $a, 'corto', str_repeat('A', 64), ['$ne' => 1], null]));
+        $this->assertSame([$a], \nfPush::deviceIds($a));
+    }
+
+    public function testIdsFromRows(): void
+    {
+        $rows = [['64b7f0c2a1b2c3d4e5f60718', 'ana'], ['64b7f0c2a1b2c3d4e5f60719', 'luis'], ['x', 'otro'], ['64b7f0c2a1b2c3d4e5f60718', 'ana']];
+        $ids = \nfPush::idsFromRows(['_id', 'username'], $rows);
+        $this->assertSame(['64b7f0c2a1b2c3d4e5f60718', '64b7f0c2a1b2c3d4e5f60719'], array_map('strval', $ids));
+        $this->assertSame(['64b7f0c2a1b2c3d4e5f60719'], array_map('strval', \nfPush::idsFromRows(['username', 'uid'], [['a', '64b7f0c2a1b2c3d4e5f60719']], 'uid')));
+
+        $this->expectException(\InvalidArgumentException::class);
+        \nfPush::idsFromRows(['username', 'total'], $rows);
+    }
+
     public function testSubject(): void
     {
         $this->assertSame('mailto:yo@ejemplo.com', \nfPush::subject(['subject' => 'yo@ejemplo.com'], []));

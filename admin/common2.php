@@ -82,6 +82,10 @@ $sidemenu .= '
         <span class="icon"><span class="mif-connected-users"></span></span>
         <span class="caption">' . $nframework->language['groups'] . '</span>
     </a></li>
+    <li class="slide"><a href="/admin/push/" >
+        <span class="icon"><span class="mif-bell"></span></span>
+        <span class="caption">Notificaciones</span>
+    </a></li>
     <li class="slide"><a href="/admin/filemanager/" >
         <span class="icon"><span class="mif-folder-tree"></span></span>
         <span class="caption">' . $nframework->language['filemanager'] . '</span>

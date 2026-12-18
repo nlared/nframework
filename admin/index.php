@@ -99,6 +99,7 @@ $secciones = [
 	'Usuarios y acceso' => [
 		['/admin/users', 'mif-account', 'Usuarios', 'Cuentas, contraseñas y 2FA'],
 		['/admin/usersgroups', 'mif-group', 'Grupos', 'Permisos por grupo'],
+		['/admin/push/', 'mif-bell', 'Notificaciones', 'Enviar avisos push a usuarios, grupos o dispositivos'],
 		['/admin/site/auths.php', 'mif-user-secret', 'Autenticación', 'Google, Microsoft, Facebook'],
 		['/admin/site/security.php', 'mif-security', 'Seguridad', 'Proxies, IPs bloqueadas y reglas'],
 	],

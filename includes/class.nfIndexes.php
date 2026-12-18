@@ -48,6 +48,8 @@ class nfIndexes
             // nfPush: dispositivos de un usuario (envío, /account/notifications) y los de una sesión al cerrarla.
             ['collection' => 'endpoints', 'key' => ['user' => 1, 'updated_at' => -1]],
             ['collection' => 'endpoints', 'key' => ['session' => 1]],
+            // Admin → Notificaciones: historial de envíos.
+            ['collection' => 'nfpushlog', 'key' => ['fecha' => -1]],
         ];
         // TablefIA: borrar consultas sin ejecutarse en N días que nadie marcó como favorita ('fijada' => false).
         if (!empty($config['tablefia_ttl_days'])) {

@@ -24,6 +24,9 @@
  *           ['from' => 'pedidos', 'localField' => 'cliente', 'to' => 'clientes', 'foreignField' => '_id', 'as' => 'cliente'],
  *       ],
  *   ]);
+ *
+ * En el navegador, cada resultado que se muestra lanza el evento jQuery 'tablefia:result' en #<id>_tablefia con
+ * r = {query: {_id, prompt, coleccion, columnas, ...}, rows, truncated, reused} (lo usa Admin → Notificaciones).
  */
 class TablefIA
 {
@@ -1277,6 +1280,8 @@ class TablefIA
                         pageLength: 25, responsive: true, language: {url: 'https://cdn.datatables.net/plug-ins/1.13.8/i18n/es-MX.json'}
                     });
                     list();
+                    // Para la página que contiene el componente: $('#<id>_tablefia').on('tablefia:result', fn(e, r)).
+                    $root.trigger('tablefia:result', [r]);
                 }
                 function list() {
                     var $tb = $root.find('.tablefia-list tbody');

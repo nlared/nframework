@@ -496,6 +496,68 @@ class nfPush
     }
 
     /**
+     * Envía ahora el mensaje solo a estos dispositivos (_id de endpoints, sha256 hexadecimal), p. ej. desde
+     * Admin → Notificaciones.
+     *
+     * @global MongoDB\Client $m
+     * @global class_config $config
+     * @param list<string> $deviceIds
+     * @param string|array<string, mixed> $message Ver message().
+     * @param array{ttl?: int, urgency?: string, topic?: string, timeout?: int} $options Ver send().
+     * @return array{sent: int, failed: int, removed: int, errors: list<string>}
+     * @throws InvalidArgumentException Mensaje inválido.
+     */
+    public static function sendToDevices(array $deviceIds, $message, array $options = [])
+    {
+        global $m, $config;
+        $msg = self::message($message, (string) ($config['title'] ?? ''));
+        $ids = self::deviceIds($deviceIds);
+        if ($ids === []) {
+            return ['sent' => 0, 'failed' => 0, 'removed' => 0, 'errors' => []];
+        }
+        $subs = $m->{$config['sitedb']}->endpoints->find(
+            ['_id' => ['$in' => $ids]],
+            ['typeMap' => ['root' => 'array', 'document' => 'array', 'array' => 'array']]
+        );
+        return self::deliver($subs, $msg, $options);
+    }
+
+    /**
+     * Ids de dispositivo válidos (sha256 hexadecimal) y sin repetir.
+     *
+     * @param mixed $ids
+     * @return list<string>
+     */
+    public static function deviceIds($ids)
+    {
+        $out = [];
+        foreach (is_array($ids) ? $ids : [$ids] as $id) {
+            if (is_string($id) && preg_match('/^[a-f0-9]{64}$/', $id)) {
+                $out[$id] = $id;
+            }
+        }
+        return array_values($out);
+    }
+
+    /**
+     * Ids de usuario de la columna $column de un resultado tabular (filas de TablefIA::run()).
+     *
+     * @param list<string> $columns Nombres de las columnas, en el orden de cada fila.
+     * @param list<list<mixed>> $rows
+     * @param string $column Columna con el _id del usuario.
+     * @return list<MongoDB\BSON\ObjectId>
+     * @throws InvalidArgumentException Si la columna no está en el resultado.
+     */
+    public static function idsFromRows(array $columns, array $rows, $column = '_id')
+    {
+        $index = array_search($column, $columns, true);
+        if ($index === false) {
+            throw new InvalidArgumentException("el resultado no tiene la columna {$column} con el _id del usuario");
+        }
+        return self::userIds(array_map(fn ($row) => is_array($row) ? ($row[$index] ?? null) : null, $rows));
+    }
+
+    /**
      * Envía un mensaje ya normalizado a las suscripciones indicadas (documentos de endpoints).
      *
      * @global MongoDB\Client $m

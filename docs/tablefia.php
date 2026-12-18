@@ -98,7 +98,13 @@ PHP) ?>
 		<li>Se ejecuta (máximo <code>maxtime</code>), se muestra en una DataTable y se guarda en <code>nftablesfia</code>. Los números llegan como número (la tabla los ordena numéricamente) y las fechas como <code>Y-m-d H:i:s</code>. Se indica si la consulta se reutilizó (sin costo) o se generó, con los tokens usados.</li>
 		<li>En <strong>Consultas guardadas</strong> se puede buscar (pregunta, nombre o explicación), paginar, marcar favoritas (por usuario; aparecen primero), renombrar o eliminar (autor o <code>admins</code>) y <strong>ajustar con IA</strong>: la nueva petición (<em>«solo 2025»</em>) se envía junto con la consulta original y se guarda como <em>«pregunta original · ajuste»</em>.</li>
 		<li><strong>Csv</strong>, <strong>Excel</strong> y <strong>Gráfica</strong> trabajan sobre la consulta mostrada. La exportación usa valores nativos: en Excel los números son números, las fechas son fechas y el texto se guarda como texto (un folio <code>00123</code> conserva los ceros); en CSV las fechas van en ISO. <strong>Gráfica</strong> abre <code>/nframework/tablefg.php</code> en otra pestaña, que vuelve a validar el pipeline guardado y permite graficar el resultado (hasta 5000 filas) eligiendo tipo, categoría, valores y agregación.</li>
+		<li>Cada resultado que se muestra lanza el evento jQuery <code>tablefia:result</code> en <code>#&lt;id&gt;_tablefia</code> con <code>r = {query: {_id, prompt, coleccion, columnas, …}, rows, truncated, reused}</code>, para que la página use la consulta elegida. Admin → Notificaciones lo usa para enviar a los usuarios que liste la consulta, que el servidor vuelve a validar y ejecutar por su <code>_id</code>.</li>
 	</ol>
+	<?= docCode(<<<'JS'
+$('#ventasia_tablefia').on('tablefia:result', function (e, r) {
+    $('#consulta').val(r.query._id);   // el servidor la busca en nftablesfia por _id y uso
+});
+JS, 'javascript') ?>
 
 	<h3>Seguridad</h3>
 	<p>El pipeline de la IA se trata como entrada del usuario: con el texto de la pregunta se puede intentar que la IA genere cualquier cosa, así que la validación no depende del modelo.</p>
