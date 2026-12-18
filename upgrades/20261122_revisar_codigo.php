@@ -25,7 +25,10 @@ return [
         ],
         [
             'description' => 'inputMCE con upload necesita mediadir absoluto fuera del framework y baseurl',
-            'pattern' => '/[\'"]upload[\'"]\s*=>\s*true/',
+            // Solo 'upload' => true|1 entre los argumentos de new inputMCE(...): inputFile y otros componentes también
+            // usan upload y no llevan mediadir. Salta paréntesis anidados y cadenas entre comillas; (?(hit)…) exige
+            // que la opción haya aparecido antes del paréntesis que cierra la llamada.
+            'pattern' => '/\bnew\s+inputMCE\s*\((?:(?<hit>[\'"]upload[\'"]\s*=>\s*(?:true|1)\b)|[^()\'"]++|\'(?:\\\\.|[^\'\\\\])*+\'|"(?:\\\\.|[^"\\\\])*+"|(?<p>\((?:[^()\'"]++|\'(?:\\\\.|[^\'\\\\])*+\'|"(?:\\\\.|[^"\\\\])*+"|(?&p))*+\)))*+\)(?(hit)|(*FAIL))/i',
         ],
         [
             'description' => 'Nombre de clase: inputmce → inputMCE',

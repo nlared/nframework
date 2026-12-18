@@ -190,6 +190,31 @@ class NfUpgraderTest extends TestCase
         $this->assertSame([], \nfUpgrader::applyCode($migrations, $site)['changed'], 'Una segunda vez no cambia nada');
     }
 
+    public function testInputMceUploadRuleOnlyMatchesInputMce(): void
+    {
+        $site = $this->tmp . '/sitio';
+        file_put_contents("$site/index.php", <<<'PHP'
+            <?php
+            $f = new inputFile(['dir' => '/x', 'upload' => true]);
+            $a = new inputMCE(['field' => 'a']);
+            $b = new inputMCE(['field' => 'b', 'upload' => false]);
+            $c = new inputMCE(['caption' => "'upload' => true", 'style' => 'a;b(']);
+            $d = new inputMCE([
+                'field' => 'd',
+                'mediadir' => rtrim(dirname(__DIR__), '/') . '/media/',
+                "upload" => 1,
+            ]);
+            PHP);
+        $migrations = array_values(array_filter(
+            \nfUpgrader::discover(['framework' => dirname(__DIR__, 2) . '/upgrades']),
+            fn($mg) => str_ends_with($mg['id'], '20261122_revisar_codigo')
+        ));
+        $this->assertCount(1, $migrations);
+
+        $hits = array_filter(\nfUpgrader::scanCode($migrations, $site), fn($h) => str_starts_with($h['description'], 'inputMCE con upload'));
+        $this->assertSame([6], array_values(array_column($hits, 'line')), 'Solo el inputMCE con upload activo, no inputFile');
+    }
+
     public function testSiteMigrationsFolder(): void
     {
         $dirs = \nfUpgrader::defaultDirs($this->tmp . '/sitio');
