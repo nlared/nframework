@@ -43,6 +43,7 @@ const SITE_LIMITS = [
 	'google-captcha-secret' => 200,
 	'google-maps-api' => 200,
 	'inegi-denue-token' => 100,
+	'notifications.subject' => 254,
 ];
 // Todos los patrones aceptan vacío: Metro (requiredMode) evalúa las reglas aunque el campo esté vacío
 // y estos campos son opcionales (no todos los sitios usan correo, Google o Let's Encrypt).
@@ -142,6 +143,10 @@ function siteConfigError(array $data, array $timezones, array $themes, array $pd
 		if ($text($field) !== '' && !preg_match('/' . SITE_KEY_PATTERN . '/', $text($field))) {
 			$errors[] = "«{$field}» solo admite letras, números, guion y guion bajo.";
 		}
+	}
+	$pushSubject = $text('notifications.subject');
+	if ($pushSubject !== '' && !preg_match('#^https://[^\s/]+#i', $pushSubject) && !filter_var(preg_replace('/^mailto:/i', '', $pushSubject), FILTER_VALIDATE_EMAIL)) {
+		$errors[] = 'El contacto de las notificaciones push debe ser un correo (o mailto:correo) o una URL https://.';
 	}
 	if ($text('letsencrypt_use') !== '' && $text('letsencrypt_email') === '') {
 		$errors[] = 'Para usar Let\'s Encrypt indique el correo de la cuenta.';
@@ -282,6 +287,9 @@ $google_captcha_secret = new inputText(siteTextOptions('google-captcha-secret', 
 /* ---------- INEGI ---------- */
 $inegi_denue_token = new inputText(siteTextOptions('inegi-denue-token', $keyOptions + ['caption' => 'Token del API del DENUE:', 'placeholder' => 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx']));
 
+/* ---------- Notificaciones push ---------- */
+$pushsubject = new inputText(siteTextOptions('notifications.subject', ['dataset' => &$dataset, 'caption' => 'Contacto para los servicios push (VAPID):', 'placeholder' => 'mailto:webmaster@ejemplo.com']));
+
 /* ---------- Conversión a PDF ---------- */
 $wordtopdfconvertion = new select(['dataset' => &$dataset, 'field' => 'word_pdf_converter', 'caption' => 'Convertir Word a PDF con:', 'options' => $pdfConverters]);
 $exceltopdfconvertion = new select(['dataset' => &$dataset, 'field' => 'excel_pdf_converter', 'caption' => 'Convertir Excel a PDF con:', 'options' => $pdfConverters]);
@@ -305,6 +313,26 @@ if ($nframework->isAjax()) {
 			}
 		}
 		$result = ['error' => $error === '' ? false : $error];
+	} elseif ($op === 'pushtest') {
+		if (!nflogAttempt('pushtest:' . $user->_id, 5, 900)) {
+			$result = ['ok' => false, 'message' => 'Demasiadas pruebas seguidas; espere 15 minutos.'];
+		} else {
+			try {
+				$r = nfPush::send($user->_id, ['title' => 'Prueba de notificaciones', 'body' => 'Enviada desde Admin → Sitio.', 'url' => '/admin/site/', 'tag' => 'nf-test'], ['urgency' => 'high', 'ttl' => 300]);
+				$result = $r['sent'] > 0
+					? ['ok' => true, 'message' => 'Enviada a ' . $r['sent'] . ' dispositivo(s).' . ($r['removed'] ? ' Se borraron ' . $r['removed'] . ' suscripción(es) vencidas.' : '')]
+					: ['ok' => false, 'message' => 'Ninguno de sus dispositivos la recibió. Active las notificaciones en /account/notifications.' . ($r['errors'] ? ' ' . implode(' | ', $r['errors']) : '')];
+			} catch (Throwable $e) {
+				$result = ['ok' => false, 'message' => $e->getMessage()];
+			}
+		}
+	} elseif ($op === 'pushregen') {
+		try {
+			$n = nfPush::regenerate();
+			$result = ['ok' => true, 'message' => 'Llaves nuevas generadas; se borraron ' . $n . ' suscripción(es). Cada usuario debe volver a activar las notificaciones.'];
+		} catch (Throwable $e) {
+			$result = ['ok' => false, 'message' => $e->getMessage()];
+		}
 	} elseif ($op === 'testmail') {
 		// Prueba los valores del formulario (aunque no estén guardados); el envío real limita abusos.
 		$to = is_string($_POST['to'] ?? null) ? trim($_POST['to']) : '';
@@ -328,6 +356,8 @@ if ($nframework->isAjax()) {
 }
 
 $nframework->usecommon = true;
+$pushPublicKey = nfPush::publicKey();
+$pushDevices = $m->{$config['sitedb']}->endpoints->countDocuments(['user' => ['$exists' => true]]);
 $testTo = filter_var($user->email ?? '', FILTER_VALIDATE_EMAIL) ?: (filter_var($user->username, FILTER_VALIDATE_EMAIL) ?: '');
 $javas->addjs(<<<'JS'
 $('#smtpTestBtn').on('click', function () {
@@ -346,6 +376,24 @@ $('#smtpTestBtn').on('click', function () {
 		Swal.fire({icon: 'error', title: 'Error', text: 'El servidor respondió ' + x.status + '.'});
 	}).always(function () {
 		btn.prop('disabled', false).find('.caption').text('Enviar correo de prueba');
+	});
+});
+function sitePushOp(op, btn) {
+	var data = [{name: 'op', value: op}, {name: 'CSRFToken', value: $('#siteform input[name=CSRFToken]').val()}];
+	$(btn).prop('disabled', true);
+	$.post(location.pathname, $.param(data)).done(function (r) {
+		Swal.fire({icon: r.ok ? 'success' : 'error', title: r.ok ? 'Listo' : 'No se pudo', text: r.message || ''}).then(function () {
+			if (r.ok && op === 'pushregen') { location.reload(); }
+		});
+	}).fail(function (x) {
+		Swal.fire({icon: 'error', title: 'Error', text: 'El servidor respondió ' + x.status + '.'});
+	}).always(function () { $(btn).prop('disabled', false); });
+}
+$('#pushTestBtn').on('click', function () { sitePushOp('pushtest', this); });
+$('#pushRegenBtn').on('click', function () {
+	var btn = this;
+	Swal.fire({icon: 'warning', title: '¿Generar llaves nuevas?', text: 'Se borran todas las suscripciones: cada usuario tendrá que volver a activar las notificaciones en cada dispositivo. Hágalo solo si la llave privada se filtró.', showCancelButton: true, confirmButtonText: 'Generar', cancelButtonText: 'Cancelar'}).then(function (a) {
+		if (a.isConfirmed) { sitePushOp('pushregen', btn); }
 	});
 });
 $('#data_smtp_secure_0, #data_smtp_secure_1, #data_smtp_secure_2').on('change', function () {
@@ -472,6 +520,21 @@ JS, 'ready');
 			<div class="row">
 				<div class="cell-md-6"><?= $inegi_denue_token ?><?= siteHelp('Se obtiene gratis en <a href="https://www.inegi.org.mx/servicios/api_denue.html" target="_blank" rel="noopener">inegi.org.mx/servicios/api_denue.html</a>. Solo se usa en el servidor; el navegador nunca lo recibe.') ?></div>
 				<div class="cell-md-6"><?= siteHelp('Las sugerencias se buscan entre los establecimientos registrados en el DENUE, tomando como contexto los campos ya llenados y el punto del mapa. Las respuestas se guardan en caché un día.') ?></div>
+			</div>
+
+			<?= siteSection('bell', 'Notificaciones push', 'Avisos en el navegador y en la aplicación instalada (PWA), aunque el sitio esté cerrado. Los usuarios las activan en <code>/account/notifications</code> o en su menú; el código las envía con <code>nfPush::send()</code> (ver <a href="/docs/push.php">docs/push.php</a>).') ?>
+			<div class="row">
+				<div class="cell-md-6"><?= $pushsubject ?><?= siteHelp('Los servicios push (Google, Mozilla, Apple, Microsoft) lo usan para avisar de problemas. Vacío = el correo del webmaster o la URL del sitio.') ?></div>
+				<div class="cell-md-6">
+					<label>Llave pública VAPID:</label>
+					<input type="text" readonly class="metro-input" value="<?= htmlspecialchars($pushPublicKey) ?>" placeholder="No se pudo generar (revise el registro de errores)">
+					<?= siteHelp('Se generó sola la primera vez; la privada está en la base de datos (o en <code>config.php</code>, <code>notifications</code>). ' . (int) $pushDevices . ' dispositivo(s) suscritos.') ?>
+				</div>
+			</div>
+			<div class="row">
+				<div class="cell-md-4"><button type="button" id="pushTestBtn" class="button info w-100"<?= $pushPublicKey === '' ? ' disabled' : '' ?>><span class="mif-paper-plane"></span>&nbsp;Enviarme una prueba</button></div>
+				<div class="cell-md-4"><button type="button" id="pushRegenBtn" class="button alert outline w-100"><span class="mif-loop2"></span>&nbsp;Generar llaves nuevas</button></div>
+				<div class="cell-md-4"><?= nfPush::button('button w-100') ?></div>
 			</div>
 
 			<?= siteSection('file-pdf', 'Conversión de documentos a PDF', 'Motor usado por las exportaciones a PDF de Word y Excel.') ?>

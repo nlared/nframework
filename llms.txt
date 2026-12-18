@@ -62,6 +62,7 @@ La documentación de /docs/ es ejecutable: cada página muestra el resultado jun
 - [Procesos en segundo plano](/docs/backgroundps.php): bgprocess: lanzar y vigilar un comando largo.
 - [Colas de trabajo](/docs/jobs.php): Job y job_worker.php: tareas diferidas con reintentos.
 - [Tiempo real (SSE)](/docs/sse.php): nfSSE: Server-Sent Events para tableros en vivo sin polling ni WebSockets.
+- [Notificaciones push](/docs/push.php): nfPush: Web Push (VAPID) a los dispositivos de un usuario, también con la PWA instalada; envío directo o en cola.
 - [Actualizaciones y migraciones](/docs/upgrades.php): Versión del framework, migraciones de base de datos (upgrades/) por sitio y revisión del código de los sitios.
 - [Páginas y menús del CMS](/docs/cms.php): nfPage(), nfMetroMenu() y renderEmbeddedFunctions(): contenido editable desde el panel.
 

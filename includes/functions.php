@@ -48,7 +48,9 @@ function nfMainJsVersion(): string
 {
     global $config;
     $template = dirname(__DIR__) . '/nframework/templates/main.js';
-    return substr(md5((string) @filemtime($template) . '|' . (string) ($config['notifications']['publicKey'] ?? '')), 0, 10);
+    // nfPush genera las llaves si faltan; en los tests (sin MongoDB) se usa lo que haya en $config.
+    $key = class_exists('nfPush') && isset($GLOBALS['m']) ? nfPush::publicKey() : (string) ($config['notifications']['publicKey'] ?? '');
+    return substr(md5((string) @filemtime($template) . '|' . $key), 0, 10);
 }
 
 /**

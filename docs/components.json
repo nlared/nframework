@@ -255,6 +255,12 @@
                     "description": "nfSSE: Server-Sent Events para tableros en vivo sin polling ni WebSockets."
                 },
                 {
+                    "file": "push.php",
+                    "title": "Notificaciones push",
+                    "icon": "mif-bell",
+                    "description": "Web Push (VAPID) en el navegador y en la aplicación instalada (PWA): suscripción por dispositivo, nfPush::send()/queue() y service worker."
+                },
+                {
                     "file": "upgrades.php",
                     "title": "Actualizaciones y migraciones",
                     "icon": "mif-database",
@@ -668,6 +674,20 @@
             "category": "backend",
             "doc": "sse.php",
             "summary": "Server-Sent Events: empuja datos al navegador por una conexión abierta (EventSource)."
+        },
+        {
+            "class": "nfPush",
+            "file": "includes/class.nfPush.php",
+            "category": "backend",
+            "doc": "push.php",
+            "summary": "Notificaciones push (Web Push/VAPID) a los dispositivos de un usuario, también con la PWA instalada."
+        },
+        {
+            "class": "nfPushJob",
+            "file": "includes/class.nfPushJob.php",
+            "category": "backend",
+            "doc": "push.php",
+            "summary": "Trabajo en cola que envía una notificación push (nfPush::queue())."
         },
         {
             "class": "nfAI",

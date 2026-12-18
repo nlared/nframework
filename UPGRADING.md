@@ -21,6 +21,29 @@ Ver `docs/upgrades.php`.
 
 # 2026.5
 
+## 2026-12-18 — Notificaciones push en la aplicación instalada (PWA)
+
+- La plantilla enlaza el manifest (`<link rel="manifest" href="/nf.webmanifest">`) y un ícono de 180 px para iOS.
+  Sin el enlace el navegador no ofrecía instalar el sitio e iOS nunca daba notificaciones. Si el sitio enlaza su
+  propio manifest, ponga `$nframework->manifest = '';` para no duplicarlo.
+- Clase nueva `nfPush`: `nfPush::send($usuarios, ['title', 'body', 'url', ...])`, `nfPush::queue()` (trabajo
+  `nfPushJob` en la cola `default`) y `nfPush::button()`. Las llaves VAPID se generan solas y se guardan en
+  `configs/site.notifications`; el contacto se edita en Admin → Sitio → Notificaciones push (también hay prueba y
+  regeneración de llaves). Página `/account/notifications` con los dispositivos del usuario. Ver `docs/push.php`.
+- La colección `endpoints` cambió: antes un documento por sesión (`_id` = id de sesión, sin usuario); ahora uno por
+  dispositivo (`_id` = sha256 del endpoint) con `user`, `session`, `keys`. La migración `20261218_push_endpoints`
+  convierte las suscripciones de sesiones con usuario y borra las de invitados.
+- `/getPayload` ya no existe: la suscripción se registra con `POST /account/push` (sesión + token CSRF). Solo los
+  usuarios con sesión pueden suscribirse; el botón salió del formulario de inicio de sesión y está en el menú del
+  usuario. Al cerrar sesión (o cerrar otra sesión en `/account/sessions`) ese dispositivo deja de recibir.
+- `/sw.js`: al tocar una notificación enfoca la ventana del sitio que ya esté abierta en lugar de abrir otra, solo
+  abre URLs del propio sitio y acepta `count` (número en el ícono de la app), `tag`, `image`, `badge`.
+- Solo se envía a los servicios push de los navegadores (Google, Mozilla, Apple, Microsoft); agregue otros en
+  `notifications.hosts` de `config.php`. Instale GMP o BCMath en PHP para cifrar más rápido (Admin → Sistema avisa).
+- **Revise:** código del sitio que lea o escriba `endpoints`, llame a `/getPayload` o imprima su propio botón
+  `js-push-btn` (cámbielo por `nfPush::button()`). La revisión de código de la migración los señala.
+  Buscar: `grep -rn "getPayload\|->endpoints\|js-push-btn\|rel=\"manifest\"" --include=*.php .`
+
 ## 2026-12-07 — inputFile / inputFiles muestran siempre los errores
 
 - Antes, casi cualquier falla al subir, listar o borrar quedaba en silencio: `data.error` llegaba pero nadie lo

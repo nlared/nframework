@@ -628,6 +628,24 @@ if ($smtpMissing) {
 } else {
     diagAdd($g, 'ok', 'Correo (SMTP)', htmlspecialchars($smtp['host'] . ':' . $smtp['port']));
 }
+try {
+    $pushKey = nfPush::publicKey();
+    $pushDevices = $m->{$config['sitedb']}->endpoints->countDocuments(['user' => ['$exists' => true]]);
+} catch (Throwable $e) {
+    $pushKey = '';
+    $pushDevices = 0;
+}
+if ($pushKey === '') {
+    diagAdd($g, 'warn', 'Notificaciones push', 'No hay llaves VAPID y no se pudieron generar: los usuarios no pueden activar las notificaciones. Revise el registro de errores (nfPush).', [
+        'Defina <code>notifications</code> (publicKey, privateKey) en <code>config.php</code> o revise que PHP tenga OpenSSL con curvas EC.',
+    ]);
+} elseif (!extension_loaded('gmp') && !extension_loaded('bcmath')) {
+    diagAdd($g, 'warn', 'Notificaciones push', 'Llaves VAPID listas, pero sin las extensiones GMP ni BCMath cifrar cada notificación es mucho más lento.', [
+        'Instale una: <code>apt install php' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION . '-gmp</code> y reinicie PHP-FPM.',
+    ]);
+} else {
+    diagAdd($g, 'ok', 'Notificaciones push', 'Llaves VAPID listas; ' . (int) $pushDevices . ' dispositivo(s) suscritos.');
+}
 
 // ---------------------------------------------------------------------------------------------------
 // Archivos y permisos

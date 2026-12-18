@@ -76,6 +76,8 @@ PHP) ?>
 			<tr><td><code>/</code></td><td>Página de inicio (<code>_home</code> si <code>homepagetype = 'page'</code>). Si no hay <code>index.php</code>, ni página <code>/</code>, <code>_home</code> o <code>_parallax</code>, muestra una bienvenida con ligas a la documentación y al login (<code>nframework/templates/welcome.html</code>).</td></tr>
 			<tr><td><code>/account/login</code>, <code>/signup</code>, <code>/forgot</code>, <code>/reset</code>, <code>/activate/</code>, <code>/twofa</code>, <code>/twofa-setup</code>, <code>/logout</code></td><td>Cuentas de usuario (ver <a href="user.php">Usuarios</a>).</td></tr>
 			<tr><td><code>/account/</code>, <code>/profile</code>, <code>/password</code>, <code>/security</code>, <code>/sessions</code></td><td>Mi cuenta: perfil (nombre y foto), contraseña, verificación en dos pasos y llave de recuperación, sesiones abiertas.</td></tr>
+			<tr><td><code>/account/notifications</code></td><td>Notificaciones push de la cuenta: activarlas en este dispositivo, ver y quitar dispositivos, enviar una prueba (ver <a href="push.php">Notificaciones push</a>).</td></tr>
+			<tr><td><code>/account/push</code></td><td>POST que usan <code>/main.js</code> y <code>/sw.js</code> para registrar, cancelar o renovar la suscripción push del navegador.</td></tr>
 			<tr><td><code>/account/apitokens</code></td><td>Tokens de la API REST del sitio: crear, ver último uso y revocar (ver <a href="api.php">API REST</a>). Solo aparece si el <code>crouter.php</code> declara rutas con <code>nfApi</code>.</td></tr>
 			<tr><td><code>/api/v1/…</code></td><td>Rutas de <code>nfApi</code> declaradas en el <code>crouter.php</code>; una ruta <code>/api/*</code> que no existe responde 404 en JSON.</td></tr>
 			<tr><td><code>/totp-setup</code></td><td>Heredada: no activa el 2FA (use <code>/account/security</code>).</td></tr>
@@ -83,7 +85,7 @@ PHP) ?>
 			<tr><td><code>/images/config/{tamaño}/logo.png</code>, <code>/images/config/{ancho}/{alto}/logo.png</code></td><td>Logo del sitio redimensionado.</td></tr>
 			<tr><td><code>/favicon.ico</code></td><td>Ícono de 16, 32 y 48 px generado del logo (<code>logo</code> en <code>config.php</code>). Un <code>favicon.ico</code> propio en el document root tiene prioridad.</td></tr>
 			<tr><td><code>/images/resize/…</code>, <code>/images/pngtoavif/…</code>, <code>/images/pngtowebp/…</code>, <code>/images/frompdf/…</code></td><td>Imágenes generadas (ver <a href="images.php">Imágenes</a>).</td></tr>
-			<tr><td><code>/robots.txt</code>, <code>/sitemap.xml</code>, <code>/nf.webmanifest</code>, <code>/sw.js</code></td><td>SEO y aplicación instalable (PWA).</td></tr>
+			<tr><td><code>/robots.txt</code>, <code>/sitemap.xml</code>, <code>/nf.webmanifest</code>, <code>/sw.js</code>, <code>/main.js</code></td><td>SEO y aplicación instalable (PWA): manifest enlazado en la plantilla (<code>$nframework->manifest</code>), service worker con página sin conexión y notificaciones push.</td></tr>
 			<tr><td><code>/privacy</code>, <code>/terms</code>, <code>/righttoforget</code></td><td>Textos legales (página propia o plantilla por idioma).</td></tr>
 			<tr><td><code>/nftables/{colección}/…</code></td><td>Tablas administrables (solo grupo <code>admins</code>).</td></tr>
 			<tr><td><code>/.well-known/acme-challenge/{token}</code></td><td>Validación de Let's Encrypt desde <code>acme_challenge_dir</code>.</td></tr>

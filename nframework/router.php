@@ -119,7 +119,7 @@ $router->addRoute('index', function ($route, $variables) {
 $router->addRoute('/main.js', function (string $route, array $p) {
 	global $twig, $config, $nframework;
 	$js = $twig->load('main.js')->render([
-		'publicKey' => $config['notifications']['publicKey'] ?? ''
+		'publicKey' => nfPush::publicKey(),
 	]);
 	// Con ?v= (la URL que imprime el framework) el contenido no cambia nunca: un año en caché, sin revalidar.
 	// Sin versión, 304 si no cambió.
@@ -648,6 +648,7 @@ $nfAccountHome = function (string $route, array $p) {
 		'admin' => $user->in('admins'),
 		// Solo si el crouter.php del sitio declara rutas con nfApi.
 		'api' => nfApi::$routes > 0 && nfApiToken::canCreate($user),
+		'push' => nfPush::publicKey() !== '',
 	]));
 };
 $router->addRoute('/account', $nfAccountHome, 'GET');
@@ -794,11 +795,13 @@ $router->addRoute('/account/sessions', function (string $route, array $p) {
 		if (!csrfValidate()) {
 			$msgError = 'Formulario caducado, intente de nuevo.';
 		} elseif ($op === 'others') {
+			nfPush::forgetSessions(array_values(array_diff($ids, [session_id()])));
 			$closed = nfAccountCloseSessions($user, array_diff($ids, [session_id()]));
 			$msgOk = 'Se cerraron ' . $closed . ' sesión(es).';
 		} elseif ($op === 'close') {
 			foreach ($ids as $id) {
 				if ($id !== session_id() && hash_equals(User::sessionToken($id), $token)) {
+					nfPush::forgetSessions([$id]);
 					nfAccountCloseSessions($user, [$id]);
 					$msgOk = 'Sesión cerrada.';
 				}
@@ -902,7 +905,8 @@ $router->addRoute('/account/logout', function (string $route, array $p) {
 	//unset($tmp[session_id()]);
 	$tmp = array_diff($tmp, [session_id()]);
 
-	$m->{$config['sitedb']}->endpoints->deleteOne(['_id' => (string)session_id()]);
+	// Este dispositivo deja de recibir notificaciones push de la cuenta.
+	nfPush::forgetSessions([session_id()]);
 	$user->sessions = $tmp;
 	if (!empty($user->_id) && preg_match('/^[A-Za-z0-9,\-]+$/', session_id())) {
 		$m->{$config['sitedb']}->users->updateOne(['_id' => toMongoId($user->_id)], ['$unset' => ['sessions_info.' . session_id() => '']]);
@@ -1380,22 +1384,121 @@ $router->addRoute('/nf.webmanifest', function (string $route, array $p) {
 
 }, 'GET');
 
-$router->addRoute('/getPayload', function (string $route, array $p) {
-	global $m, $config;
-	if (!empty($_GET['endpoint']) && is_string($_GET['endpoint'])) {
-		$endpoint = json_decode($_GET['endpoint'], true);
-		if (is_array($endpoint) && !empty($endpoint['endpoint']) && str_starts_with((string) $endpoint['endpoint'], 'https://')) {
-			$m->{$config['sitedb']}->endpoints->updateOne(
-				['_id' => (string)session_id()],
-				['$set' => ['endpoint' => nfSanitizeMongoQuery($endpoint)]],
-				['upsert' => true]
-			);
+/**
+ * Suscripción push de este navegador (la usan /main.js y /sw.js); responde JSON {ok, error}.
+ * - op=subscribe | unsubscribe: requiere sesión y CSRFToken (csrfToken('/account/push'), atributo data-csrf de
+ *   nfPush::button()). subscription = PushSubscription en JSON; unsubscribe recibe endpoint.
+ * - op=renew: el service worker cuando el navegador cambia la suscripción (pushsubscriptionchange). No tiene
+ *   token: prueba que es el mismo navegador con el endpoint anterior (old) o, si no lo hay, con la sesión.
+ */
+$router->addRoute('/account/push', function (string $route, array $p) {
+	global $user, $ip;
+	header('Content-Type: application/json; charset=utf-8');
+	header('Cache-Control: no-store');
+	$reply = function (int $code, string $error = '') {
+		http_response_code($code);
+		echo json_encode(['ok' => $error === '', 'error' => $error ?: null]);
+	};
+	$op = is_string($_POST['op'] ?? null) ? $_POST['op'] : '';
+	$sub = nfPush::normalizeSubscription(is_string($_POST['subscription'] ?? null) ? $_POST['subscription'] : null, nfPush::extraHosts());
+	$agent = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+
+	if ($op === 'renew') {
+		$old = is_string($_POST['old'] ?? null) ? $_POST['old'] : '';
+		if (!nflogAttempt('pushrenew:' . $ip, 30, 3600)) {
+			$reply(429, 'too_many');
+		} elseif ($sub === null) {
+			$reply(400, 'invalid_subscription');
+		} elseif ($old !== '' && nfPush::renew($old, $sub)) {
+			$reply(200);
+		} elseif ($user->isLoggedIn()) {
+			nfPush::subscribe($sub, $user->_id, session_id(), $agent);
+			$reply(200);
 		} else {
-			$m->{$config['sitedb']}->endpoints->deleteOne(['_id' => (string)session_id()]);
+			$reply(404, 'unknown_subscription');
 		}
-		echo "ok";
+		return;
 	}
-});
+	if (!$user->isLoggedIn()) {
+		$reply(401, 'login_required');
+	} elseif (!csrfValidate()) {
+		$reply(403, 'csrf');
+	} elseif ($op === 'subscribe') {
+		if ($sub === null) {
+			$reply(400, 'invalid_subscription');
+		} elseif (!nflogAttempt('pushsub:' . $user->_id, 30, 3600)) {
+			$reply(429, 'too_many');
+		} else {
+			nfPush::subscribe($sub, $user->_id, session_id(), $agent);
+			$reply(200);
+		}
+	} elseif ($op === 'unsubscribe') {
+		$endpoint = is_string($_POST['endpoint'] ?? null) ? $_POST['endpoint'] : '';
+		nfPush::unsubscribe($endpoint, $user->_id);
+		$reply(200);
+	} else {
+		$reply(400, 'invalid_op');
+	}
+}, 'POST');
+
+/**
+ * Notificaciones push de la cuenta: activar/desactivar en este dispositivo, dispositivos suscritos (quitar
+ * uno) y enviar una notificación de prueba.
+ */
+$router->addRoute('/account/notifications', function (string $route, array $p) {
+	global $twig, $user, $nframework;
+	$user->requireAuth();
+	$lng = $nframework->language;
+	$msgError = '';
+	$msgOk = '';
+	if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+		$op = is_string($_POST['op'] ?? null) ? $_POST['op'] : '';
+		if (!csrfValidate()) {
+			$msgError = $lng['form_expired'] ?? 'Formulario caducado, intente de nuevo.';
+		} elseif ($op === 'remove') {
+			if (nfPush::removeDevice(is_string($_POST['id'] ?? null) ? $_POST['id'] : '', $user->_id) > 0) {
+				$msgOk = $lng['push_removed'] ?? 'Dispositivo quitado.';
+			}
+		} elseif ($op === 'test') {
+			if (!nflogAttempt('pushtest:' . $user->_id, 5, 900)) {
+				$msgError = $lng['push_test_wait'] ?? 'Demasiadas pruebas seguidas; espere 15 minutos.';
+			} else {
+				try {
+					$r = nfPush::send($user->_id, [
+						'title' => $lng['push_test_title'] ?? 'Notificación de prueba',
+						'body' => $lng['push_test_body'] ?? 'Las notificaciones de este sitio funcionan en este dispositivo.',
+						'url' => '/account/notifications',
+						'tag' => 'nf-test',
+					], ['urgency' => 'high', 'ttl' => 300]);
+					if ($r['sent'] > 0) {
+						$msgOk = sprintf($lng['push_test_sent'] ?? 'Enviada a %d dispositivo(s).', $r['sent']);
+					} else {
+						$msgError = $lng['push_test_none'] ?? 'No hay dispositivos que la recibieran. Active las notificaciones en este dispositivo.';
+					}
+				} catch (Throwable $e) {
+					error_log('nfPush test: ' . $e->getMessage());
+					$msgError = $lng['push_test_error'] ?? 'No se pudo enviar la notificación.';
+				}
+			}
+		}
+	}
+	$fmt = fn($d) => $d instanceof MongoDB\BSON\UTCDateTime ? $d->toDateTime()->setTimezone(new DateTimeZone(date_default_timezone_get()))->format('Y-m-d H:i') : '';
+	$rows = array_map(fn($d) => [
+		'id' => (string) $d['_id'],
+		'device' => User::describeAgent((string) ($d['agent'] ?? '')),
+		'service' => (string) parse_url((string) ($d['endpoint'] ?? ''), PHP_URL_HOST),
+		'current' => ($d['session'] ?? '') === session_id(),
+		'since' => $fmt($d['created_at'] ?? null),
+		'last' => $fmt($d['updated_at'] ?? null),
+	], nfPush::devices($user->_id));
+	echo $twig->load('notifications.html')->render(nfAccountView('/account/notifications', [
+		'rows' => $rows,
+		'enabled' => nfPush::publicKey() !== '',
+		'button' => nfPush::button('button primary'),
+		'msgError' => $msgError,
+		'msgOk' => $msgOk,
+	]));
+}, ['GET', 'POST']);
 
 $router->addRoute('/privacy', function (string $route, array $p) {
 	global $nframework, $twig, $config, $m;
@@ -1447,7 +1550,7 @@ $router->addRoute('/privacidad', function (string $route, array $p) {
 $router->addRoute('/sw.js', function (string $route, array $p) {
 	global $nframework, $twig, $config;
 	$js = $twig->load('sw.js')->render([
-		'publicKey' => $config['notifications']['publicKey'] ?? '',
+		'publicKey' => nfPush::publicKey(),
 	]);
 	// El navegador revisa el service worker al navegar; con ETag la respuesta es un 304 vacío.
 	$nframework->serveContent($js, 'application/javascript; charset=utf-8');

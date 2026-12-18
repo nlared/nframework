@@ -123,6 +123,15 @@ switch ($_SERVER['HTTP_HOST'] ?? 'localhost') {
             // Peticiones por token: [cantidad, segundos] (por omisión [600, 60]); cada ruta puede fijar el suyo.
             // 'api_ratelimit' => [600, 60],
 
+            // --- Notificaciones push (nfPush, PWA) ----------------------------------------------------
+            // Las llaves VAPID se generan solas la primera vez y se guardan en MongoDB (configs/site). Defínalas
+            // aquí solo si varios servidores o sitios deben compartirlas; el contacto se edita en Admin → Sitio.
+            // Genérelas con: php -r 'require "includes/vendor/autoload.php"; print_r(Minishlink\WebPush\VAPID::createVapidKeys());'
+            // 'notifications' => [
+            //     'publicKey' => '', 'privateKey' => '', 'subject' => 'mailto:webmaster@ejemplo.com',
+            //     'hosts' => [],          // servicios push extra (sufijo de host) además de los de los navegadores
+            // ],
+
             // --- Otras opcionales ---------------------------------------------------------------------
             // 'github_token' => '',      // Admin → Update (repositorio privado)
             // 'session_key' => '',       // Se genera solo en MongoDB la primera vez; no lo ponga aquí salvo

@@ -45,6 +45,9 @@ class nfIndexes
             ['collection' => 'nfapitokens', 'key' => ['owner' => 1, 'created_at' => -1]],
             // job_worker.php: siguiente trabajo vencido de la cola por prioridad (Job::claimQuery()).
             ['collection' => 'jobs', 'key' => ['queue' => 1, 'failed_at' => 1, 'priority' => -1, 'delay_until' => 1]],
+            // nfPush: dispositivos de un usuario (envío, /account/notifications) y los de una sesión al cerrarla.
+            ['collection' => 'endpoints', 'key' => ['user' => 1, 'updated_at' => -1]],
+            ['collection' => 'endpoints', 'key' => ['session' => 1]],
         ];
         // TablefIA: borrar consultas sin ejecutarse en N días que nadie marcó como favorita ('fijada' => false).
         if (!empty($config['tablefia_ttl_days'])) {

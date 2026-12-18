@@ -298,6 +298,10 @@ Dentro de rutas está además `$twig` (plantillas de `nframework/templates`). **
 - **Tiempo real**: `nfSSE::stream(fn (nfSSE $sse) => $datos, ['interval' => 1, 'maxtime' => 30]); exit;` atiende un
   `EventSource` (evento `update` solo si cambian los datos; `false` termina con `end`). Cierra la sesión antes de
   transmitir y ocupa un proceso de PHP-FPM mientras dura. `JobDashboard::render('?stream=jobs')`. Ver `docs/sse.php`.
+- **Notificaciones push (PWA)**: `nfPush::send($usuarios, ['title', 'body', 'url', 'tag', 'count'])` o `nfPush::queue()`
+  (cola `default`, `nfPushJob`) a todos los dispositivos suscritos del usuario (colección `endpoints`). El usuario las
+  activa con `nfPush::button()` (menú del usuario, `/account/notifications`); llaves VAPID automáticas. En iOS solo con
+  el sitio agregado a la pantalla de inicio. Ver `docs/push.php`.
 - **IA**: `nfAI::json(nfAI::provider(), $sistema, $mensaje, $jsonSchema)` → `['data', 'usage', 'model']` con el proveedor
   de Admin → IA (Anthropic por SDK; OpenAI, Gemini y compatibles —Ollama, LM Studio, vLLM, OpenRouter...— por HTTP).
   Las llaves se guardan cifradas con `ai_key` de `config.php` o como `env:VAR`. Valide `data`. Ver `docs/ai.php`.

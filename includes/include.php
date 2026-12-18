@@ -178,6 +178,10 @@ class class_config implements ArrayAccess
                 nfConfigList($dbconf[$listKey] ?? [])
             )));
         }
+        // Notificaciones push: llaves VAPID de config.php (si las define) + contacto editado en Admin → Sitio.
+        if (is_array($this->contenedor['notifications'] ?? null) && is_array($dbconf['notifications'] ?? null)) {
+            $conf['notifications'] = array_merge($dbconf['notifications'], array_filter($this->contenedor['notifications'], fn($v) => $v !== '' && $v !== null));
+        }
         // Es una ruta del servidor donde Admin escribe: solo se define en config.php, nunca desde la BD.
         $conf['logo'] = $this->contenedor['logo'];
         $conf['theme'] = $themeconf;
@@ -290,6 +294,11 @@ class class_nframework
     public array $languages;
     /** @var bool */
     public $shutdown;
+    /**
+     * URL del manifest de la aplicación instalable (PWA) que se enlaza en la plantilla; '' = no enlazar (el sitio
+     * pone el suyo). Sin manifest el navegador no ofrece instalar el sitio y iOS no da notificaciones push.
+     */
+    public string $manifest = '/nf.webmanifest';
 
 
 
@@ -1474,7 +1483,9 @@ function nfshutdown()
 <link rel="icon" type="image/png" sizes="192x192" href="/images/config/192/logo.png" />
 <link rel="apple-touch-icon" sizes="57x57" href="/images/config/57/logo.png" />
 <link rel="apple-touch-icon" sizes="144x144" href="/images/config/144/logo.png" />
-<title>' . $nframework->title . ' ' . ($metas['title'] ?? '') . '</title>
+<link rel="apple-touch-icon" sizes="180x180" href="/images/config/180/logo.png" />
+' . ($nframework->manifest !== '' ? '<link rel="manifest" href="' . htmlspecialchars($nframework->manifest, ENT_QUOTES, 'UTF-8') . '" />
+' : '') . '<title>' . $nframework->title . ' ' . ($metas['title'] ?? '') . '</title>
     ' . $nframework->ui->renderHead() . '
   </head>
   <body' . $nframework->body_addtag . '>

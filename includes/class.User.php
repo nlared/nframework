@@ -394,7 +394,7 @@ class User implements ArrayAccess
      */
     public static function twofaExemptPath(string $path): bool
     {
-        if (in_array($path, ['/account/twofa-setup', '/account/logout', '/main.js', '/sw.js', '/manifest.json', '/favicon.ico', '/robots.txt'], true)) {
+        if (in_array($path, ['/account/twofa-setup', '/account/logout', '/main.js', '/sw.js', '/manifest.json', '/nf.webmanifest', '/favicon.ico', '/robots.txt'], true)) {
             return true;
         }
         return str_starts_with($path, '/images/');
@@ -522,8 +522,8 @@ HTML;
     }
 
     /**
-     * HTML del menú de usuario de la plantilla: iniciar sesión / registro para invitados; perfil, tema y cerrar
-     * sesión para usuarios, y un botón a /admin/ para el grupo admins.
+     * HTML del menú de usuario de la plantilla: iniciar sesión / registro para invitados; perfil, notificaciones
+     * push (nfPush::button()), tema y cerrar sesión para usuarios, y un botón a /admin/ para el grupo admins.
      *
      * @global string $themecolor
      * @global class_config $config
@@ -535,14 +535,14 @@ HTML;
         global $themecolor, $config, $themeswitcher;
         $addtheme = ' ' . $themecolor;
         $csrfToken = csrfToken('/account/login');
-        // Marcador de la sesión para main.js (reenvía la suscripción push solo si cambia); no revela el id.
-        $pushSync = substr(hash('sha256', session_id()), 0, 16);
         $registerButton = '';
         if ($this->info['username'] != 'guest' && $this->info['username'] != '') {
             $safeUsername = htmlspecialchars((string) $this->info['username'], ENT_QUOTES, 'UTF-8');
             $avatar32 = htmlspecialchars($this->gravatar(32), ENT_QUOTES, 'UTF-8');
             $avatar120 = htmlspecialchars($this->gravatar(120), ENT_QUOTES, 'UTF-8');
             $adminButton = $this->adminMenuButton();
+            // Activar/desactivar notificaciones push en este dispositivo (lo maneja /main.js).
+            $pushButton = nfPush::publicKey() !== '' ? nfPush::button('button flat-button fg-black') : '';
             $result = <<<HTML
                 <a href="#" class="app-bar-item">
                     <img src="{$avatar32}" alt="user picture" class="avatar">
@@ -564,6 +564,9 @@ HTML;
                         <a href="/account/security" class="button flat-button fg-black">
                             <span class="mif-security"></span>&nbsp;Seguridad</a>
                         {$adminButton}
+                    </div>
+                    <div class="bg-white d-flex flex-justify-between flex-equal-items p-2">
+                        {$pushButton}
                     </div>
                     <div class="bg-white d-flex flex-justify-between flex-equal-items p-2">
                         {$themeswitcher}
@@ -602,7 +605,6 @@ HTML;
                 <span class="check"></span>
                 <span class="caption">Recordar me</span>
             </label>
-            <button type="button" class="button mini js-push-btn" data-sync="{$pushSync}"></button><br>
             {$themeswitcher}
             <div class="d-inline-flex">
                 <button type="button" class="button" onclick="Metro.getPlugin('#logindrop','dropdown').close();">Cerrar</button>
