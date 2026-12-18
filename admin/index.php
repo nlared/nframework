@@ -113,7 +113,8 @@ $secciones = [
 		['/admin/statistics/', 'mif-charts', 'Estadísticas', 'Tráfico, errores y latencia'],
 		['/admin/workers/', 'mif-cogs', 'Workers', 'Colas de trabajos y fallidos'],
 		['/admin/system/', 'mif-heartbeat', 'Sistema', 'Diagnóstico del servidor y del framework'],
-		['/admin/update/', 'mif-cloud-download', 'Actualizar', 'Código, migraciones y Composer'],
+		['/admin/update/', 'mif-cloud-download', 'Actualizar framework', 'Código, migraciones y Composer de nframework'],
+		['/admin/update/project.php', 'mif-github', 'Actualizar proyecto', 'Git y Composer del código de este sitio'],
 		['/admin/errorlog', 'mif-bug', 'Registros', 'Errores de PHP del sitio'],
 	],
 ];

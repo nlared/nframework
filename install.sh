@@ -342,6 +342,12 @@ $nframework->metas['title'] = 'Inicio';
 PHP
         ok "Creado $DOCROOT/index.php de ejemplo"
     fi
+    # Contexto para agentes de IA (AGENTS.md / CLAUDE.md que apuntan al framework) y .gitignore sin las ligas.
+    # Solo crea lo que falta; test.php (paso 7) lo vuelve a revisar.
+    $DOCSUDO php -r 'require $argv[1]; $r = nfSiteLayout::installAgents($argv[2], $argv[3]);
+        foreach ($r["created"] as $f) { echo "creado: $f\n"; } foreach ($r["failed"] as $f) { echo "no se pudo crear: $f\n"; }
+        if (is_dir($argv[2] . "/.git") && ($g = nfSiteLayout::writeGitignore($argv[2]))) { echo ".gitignore: ", implode(" ", $g), "\n"; }' \
+        "$ROOT/includes/class.nfSiteLayout.php" "$DOCROOT" "$ROOT" | while read -r l; do ok "$l"; done
     if [ -n "$DOCSUDO" ]; then
         aviso "$DOCROOT se escribió con sudo: ajuste el dueño (p. ej. sudo chown -R \$USER:www-data $DOCROOT)."
     fi

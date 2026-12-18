@@ -54,9 +54,34 @@ BASH, 'bash') ?>
 │   ├── bg-1.jpg -> /opt/nframework/img/bg-1.jpg   (fondos de login/registro; reemplazables)
 │   └── bg-2.jpg -> /opt/nframework/img/bg-2.jpg
 ├── index.php   (de ejemplo, solo si no había uno)
+├── AGENTS.md, CLAUDE.md   (contexto para agentes de IA; los crea test.php si faltan)
+├── .gitignore  (si hay repositorio: excluye las ligas al framework)
 └── crouter.php, common2.php, páginas del sitio...
 TXT, 'text') ?>
 	<p>Con <code>--docs</code> también liga <code>/docs</code> (y <code>/css/index.css</code>) para tener esta documentación en el sitio; no lo haga en producción. Las páginas del sitio hacen <code>require 'include.php';</code> sin ruta: el <code>include_path</code> de PHP apunta a <code>/opt/nframework/includes</code>, compartido por todos los sitios. <code>crouter.php</code>, <code>img/nf/</code> (logo, fotos de usuarios) y los archivos subidos son de cada sitio porque se resuelven con <code>$_SERVER['DOCUMENT_ROOT']</code>.</p>
+	<h4 id="que-se-liga">Qué se liga y qué no</h4>
+	<p>El sitio solo liga lo que el navegador pide por URL: <code>/admin</code> (panel), <code>/nframework</code> (AJAX, subidas, DataTables, OAuth...), <code>/router.php</code> y los fondos de las pantallas de cuenta (<code>nfSiteLayout::LINKS</code>). Lo demás no se liga:</p>
+	<ul>
+		<li><code>includes/</code> llega por el <code>include_path</code>; <code>sat/</code> (XSD, catálogos) se lee desde el disco.</li>
+		<li><code>docs/</code> solo con <code>--docs</code>, en desarrollo. Los agentes de IA leen la documentación directamente en la carpeta del framework.</li>
+		<li><code>src/</code>, <code>stubs/</code> (paquete Laravel), <code>tests/</code> y <code>upgrades/</code> son del repositorio del framework, no de los sitios.</li>
+	</ul>
+	<p><code>nframework/test.php</code> revisa que estén las ligas necesarias.</p>
+
+	<h4 id="agentes">Agentes de IA</h4>
+	<p>Para que un agente (Claude Code, Codex, Cursor, Copilot...) que trabaja en el sitio sepa que las ligas son del framework y no las modifique, el sitio tiene su <code>AGENTS.md</code> y su <code>CLAUDE.md</code>. <code>test.php --docroot=...</code> los crea si no existen (nunca los sobrescribe) con la ruta real del framework, y en cada ejecución revisa que apunten a ella y que se puedan leer <code>AGENTS.md</code>, <code>docs/components.json</code> y <code>llms.txt</code> del framework. El <code>AGENTS.md</code> generado:</p>
+	<ul>
+		<li>Manda leer el <code>AGENTS.md</code> y <code>docs/</code> del framework.</li>
+		<li>Lista lo que es del framework (no se modifica desde el sitio) y lo que es del sitio.</li>
+		<li>Explica qué hacer si el cambio sí es del framework: hacerlo en su repositorio con sus reglas y publicarlo desde Admin → Actualizar framework (Commit / Push). El código del sitio se publica desde Admin → Actualizar proyecto.</li>
+		<li>Deja una sección «Notas del sitio» para lo propio: <code>common2.php</code>, colecciones, rutas.</li>
+	</ul>
+	<?= docCode(<<<'MD'
+<!-- CLAUDE.md del sitio -->
+@AGENTS.md
+@/opt/nframework/AGENTS.md
+MD, 'markdown') ?>
+
 	<p>nginx sigue las ligas simbólicas por omisión (<code>disable_symlinks off</code>). Si PHP-FPM usa <code>open_basedir</code>, incluya en él tanto el document root como la carpeta del framework.</p>
 
 	<h3>Qué hace <code>install.sh</code></h3>
@@ -68,7 +93,7 @@ TXT, 'text') ?>
 		<li><b>config.php</b>: si no existe lo crea con un bloque para <code>--host</code>; si existe y no tiene ese dominio, agrega el bloque antes del <code>default:</code> (deja una copia en <code>config.php.bak</code>). <code>--db=</code> y <code>--mongo=</code> eligen la base y la cadena de conexión; por omisión, el dominio sin puntos y <code>mongodb://127.0.0.1</code>.</li>
 		<li><b>include_path</b>: agrega <code>includes/</code> en <code>/etc/php/X.Y/{cli,fpm,apache2}/conf.d/99-nframework.ini</code> y reinicia PHP-FPM.</li>
 		<li><b>Document root</b> (multisitio): crea la carpeta, las ligas y un <code>index.php</code> de ejemplo.</li>
-		<li><b>Base de datos y diagnóstico</b>: <code>php nframework/test.php --host=... --docroot=...</code> crea usuarios, grupos e índices y lista lo que falte.</li>
+		<li><b>Base de datos y diagnóstico</b>: <code>php nframework/test.php --host=... --docroot=...</code> crea usuarios, grupos e índices, <code>AGENTS.md</code>/<code>CLAUDE.md</code> del sitio (multisitio) y lista lo que falte.</li>
 	</ol>
 	<p>Al terminar imprime un bloque <code>server</code> de nginx con el <code>root</code> y el socket de PHP-FPM ya puestos.</p>
 	<?= docCode(<<<'TXT'

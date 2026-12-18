@@ -7,7 +7,7 @@ $migraciones = nfUpgrader::discover(nfUpgrader::defaultDirs(''));
 	<?= docHeader('Actualizaciones y migraciones', 'Cuando el framework cambia, cada sitio necesita poner al día su base de datos y, a veces, su código. <code>nfUpgrader</code> lo hace con migraciones versionadas: archivos en <code>upgrades/</code> que se aplican una sola vez por sitio, en orden, y quedan registrados en la colección <code>nfmigrations</code>.') ?>
 
 	<h3>Versión</h3>
-	<p>La versión del framework está en el archivo <code>VERSION</code> de su raíz (año.número, igual que las etiquetas de git): esta copia es la <b><?= htmlspecialchars(nfUpgrader::frameworkVersion()) ?></b>. Cada sitio registra en <code>nfmigrations</code> la versión con la que se puso al día; Admin → Actualizar → Migraciones muestra las dos y lo pendiente.</p>
+	<p>La versión del framework está en el archivo <code>VERSION</code> de su raíz (año.número, igual que las etiquetas de git): esta copia es la <b><?= htmlspecialchars(nfUpgrader::frameworkVersion()) ?></b>. Cada sitio registra en <code>nfmigrations</code> la versión con la que se puso al día; Admin → Actualizar framework → Migraciones muestra las dos y lo pendiente.</p>
 
 	<h3>Cómo se aplican</h3>
 	<ul>
@@ -23,6 +23,25 @@ php /var/www/nframework/nframework/upgrade.php --host=www.ejemplo.com --code    
 php /var/www/nframework/nframework/upgrade.php --host=www.ejemplo.com --apply-code         # aplica las correcciones automáticas
 SH, 'bash') ?>
 	<p>Código de salida: 0 = al día, 1 = error de uso o conexión, 2 = una migración falló. <code>nframework/test.php</code> (instalador) también las aplica.</p>
+
+	<h3 id="admin">Admin → Actualizar framework y Actualizar proyecto</h3>
+	<p>Hay dos módulos con las mismas capacidades sobre repositorios distintos:</p>
+	<table class="table striped">
+		<thead><tr><th></th><th>Actualizar framework (<code>/admin/update/</code>)</th><th>Actualizar proyecto (<code>/admin/update/project.php</code>)</th></tr></thead>
+		<tbody>
+			<tr><td>Repositorio</td><td>La carpeta de nframework (compartida por todos los sitios que la ligan)</td><td>El que contiene el document root del sitio; si no hay, lo inicia (con <code>origin</code> opcional)</td></tr>
+			<tr><td>Git</td><td colspan="2">Estado, Fetch, Pull (<code>--ff-only</code>), Forzar actualización, Commit de los archivos elegidos y Push de la rama actual</td></tr>
+			<tr><td>Composer</td><td><code>includes/</code></td><td>Solo si el proyecto tiene <code>composer.json</code></td></tr>
+			<tr><td>Migraciones</td><td colspan="2">Las del framework y las del sitio (<code>upgrades/</code>), con la revisión de código</td></tr>
+		</tbody>
+	</table>
+	<ul>
+		<li><b>Credenciales:</b> con un remoto HTTPS privado, y siempre para Push, capture usuario y token (en GitHub, un token de acceso personal con <i>Contents: write</i>) en «Credenciales de git». No se guardan en el servidor: viajan solo en Fetch, Pull, Forzar y Push, y git las recibe por <code>GIT_ASKPASS</code> (<code>nfGit</code>), sin pasar por la línea de comandos ni por los <i>credential helpers</i>. «Recordar en esta pestaña» las deja en <code>sessionStorage</code>. Si el remoto las pide, el panel se abre solo. Con remotos SSH el usuario del servidor web necesita una llave autorizada (deploy key).</li>
+		<li><b>Autor del commit:</b> por omisión, el nombre y correo del administrador con sesión. En el framework use Conventional Commits con scope (<code>fix(base): ...</code>).</li>
+		<li><b>Permisos:</b> git corre como el usuario del servidor web. Si el repositorio es de otro usuario y el commit falla por permisos, la salida sugiere <code>chgrp -R www-data .git</code>, <code>chmod -R g+rwX .git</code> y <code>core.sharedRepository group</code>.</li>
+		<li><b>Forzar actualización</b> respalda los commits locales en <code>respaldo/&lt;fecha&gt;</code> y los cambios sin commit en <code>git stash</code>: un cambio al framework que no se publicó con Commit y Push deja de estar activo.</li>
+	</ul>
+	<p>Los agentes de IA que trabajan en un sitio no deben modificar las ligas al framework (<code>admin/</code>, <code>nframework/</code>, <code>router.php</code>...). Cuando un cambio sí es del framework, lo hacen en su repositorio y se publica desde Actualizar framework; ver <a href="install.php#agentes">Instalación → Agentes de IA</a>.</p>
 
 	<h3>Escribir una migración</h3>
 	<p>Un archivo <code>upgrades/AAAAMMDD_nombre.php</code> que devuelve un arreglo. Las del framework van en su carpeta <code>upgrades/</code>; un sitio puede tener las suyas en <code>&lt;document root&gt;/upgrades/</code> (o en <code>$config['upgrades_dir']</code>), que corren después de las del framework.</p>

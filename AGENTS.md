@@ -37,6 +37,50 @@ clase en `includes/`.
    **En un sitio no modifique archivos del framework**: el código del sitio va en el sitio; los cambios
    genéricos se hacen en este repositorio.
 
+## Si trabaja en un sitio: no toque las carpetas del framework
+
+En un sitio verá carpetas que **no son del sitio** aunque aparezcan en su document root: son ligas simbólicas
+al framework y las comparten todos los sitios del servidor.
+
+| En el sitio | Qué es | ¿Modificar desde el sitio? |
+|---|---|---|
+| `admin/`, `nframework/`, `router.php`, `img/bg-1.jpg`, `img/bg-2.jpg` | Ligas que necesita todo sitio (`nfSiteLayout::LINKS`) | **No** |
+| `docs/`, `css/index.css` | Ligas opcionales de desarrollo (`install.sh --docs`) | **No** |
+| `include.php`, `functions.php`, `class.*.php` que cargan sin ruta | `includes/` del framework por el `include_path` | **No** |
+| `.nfupgrade/` | Respaldos de las correcciones automáticas de código | No (generado) |
+| Páginas, `common2.php`, `crouter.php`, `upgrades/`, CSS/JS/imágenes/clases propias, `AGENTS.md`, `CLAUDE.md` | El sitio | Sí |
+
+El sitio solo liga lo que el navegador pide por URL. `src/`, `stubs/`, `tests/`, `sat/`, `upgrades/` e `includes/`
+del framework se usan desde el disco (o no se usan), así que no se ligan; `docs/` tampoco hace falta en producción:
+lea la documentación en la carpeta del framework (la ruta está en el `AGENTS.md` del sitio). No agregue ligas nuevas
+al sitio para "tener a mano" carpetas del framework.
+
+Antes de cambiar algo que vive en el framework, decida dónde va:
+
+- **En el sitio** (lo normal): comportamiento propio del negocio, textos, menús, estilos (tokens `--nf-*`), rutas
+  (`crouter.php`), una clase propia que extienda la del framework, opciones del componente, JS propio con
+  `$javas->addjs()`. Si un componente "casi" sirve, busque primero la opción en su página de `docs/` y en su clase.
+- **En el framework** (excepción): un error del framework, una falla de seguridad, o algo genérico que otros sitios
+  también usarían. Hágalo en el repositorio del framework (la carpeta real de las ligas, no a través de la liga del
+  sitio), con las reglas de "Convenciones al modificar el framework" (tests, `docs/`, `UPGRADING.md`, migración si
+  toca datos) y avise al usuario qué archivo del framework cambió: en multisitio el cambio llega en ese momento a
+  todos los sitios del servidor.
+- **Nunca** parche el framework para resolver algo propio de un sitio, ni copie archivos del framework al sitio para
+  editarlos.
+
+Publicar: el código del framework se sube desde **Admin → Actualizar framework** (`/admin/update/`: commit de los
+archivos elegidos y push; pide usuario y token si el remoto es HTTPS) o con git en la carpeta del framework. El
+código del sitio, desde **Admin → Actualizar proyecto** (`/admin/update/project.php`, mismas capacidades sobre el
+repositorio del sitio; si no tiene, lo inicia con su `.gitignore`) o con git en el sitio. Una actualización forzada
+del framework descarta los cambios locales sin commit (quedan en `git stash`): un cambio al framework que no se
+publicó se pierde en la siguiente actualización.
+
+Cada sitio tiene su `AGENTS.md` y su `CLAUDE.md` que apuntan a este archivo con la ruta real del framework.
+`nframework/test.php --host=... --docroot=...` los crea si faltan (plantillas `nfSiteLayout::agentsMd()` /
+`claudeMd()`; nunca sobrescribe), revisa que apunten a una carpeta que existe, que los agentes puedan leer
+`AGENTS.md`, `docs/components.json` y `llms.txt` del framework, que estén las ligas y que el `.gitignore` del sitio
+las excluya.
+
 ## Comandos
 
 ```bash
@@ -337,9 +381,11 @@ includes/include.php    bootstrap: proxies/IP, config, MongoDB, listas negras, C
 includes/functions.php  helpers (caché, seguridad, Mongo, redirecciones, archivos)
 includes/class.Base.php componentes de formulario, dataset, datasetpdo, Icon, TreeView
 includes/class.*.php    User, Table, Dialog, Javas, Job, bgprocess, embededArray, XMLS, Sidebar, UIManager…
+                        nfSiteLayout (ligas, AGENTS.md/CLAUDE.md y .gitignore de un sitio), nfGit (git de Admin)
 nframework/             endpoints internos: router, uploadfile, datatable, select_ajax, nfdialog/nftable,
                         OAuth (google/, facebook/, microsoft/), templates/ (Twig: basic, panda), test.php
-admin/                  panel (cada sección en su carpeta; usa admin/common2.php)
+admin/                  panel (cada sección en su carpeta; usa admin/common2.php); admin/update/: Actualizar
+                        framework (index.php) y proyecto (project.php), con includes/class.nfGit.php
 docs/                   documentación ejecutable; catálogo en docs/components.json (de ahí sale $docsMenu)
 sat/                    CFDI, e.firma, XSD (XMLS), catálogos
 tests/                  PHPUnit: bootstrap.php simula $config y $m = null

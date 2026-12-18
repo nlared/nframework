@@ -108,7 +108,11 @@ $sidemenu .= '
     </a></li>
     <li class="slide"><a href="/admin/update/" >
         <span class="icon"><span class="mif-cloud-download"></span></span>
-        <span class="caption">' . $nframework->language['updates'] . '</span>
+        <span class="caption">' . $nframework->language['updates_framework'] . '</span>
+    </a></li>
+    <li class="slide"><a href="/admin/update/project.php" >
+        <span class="icon"><span class="mif-github"></span></span>
+        <span class="caption">' . $nframework->language['updates_project'] . '</span>
     </a></li>
     <li class="slide"><a href="/admin/errorlog" >
         <span class="icon"><span class="mif-bug"></span></span>

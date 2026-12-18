@@ -751,6 +751,61 @@ if ($dbOk) {
 	}
 }
 
+// Estructura del sitio y contexto para agentes de IA (includes/class.nfSiteLayout.php). En multisitio: ligas al
+// framework, AGENTS.md / CLAUDE.md que apuntan al AGENTS.md del framework (se crean si faltan, nunca se
+// sobrescriben) y .gitignore que excluye las ligas. En los dos modos: que los agentes puedan leer el contexto.
+require_once 'class.nfSiteLayout.php';
+$nfFw = nfSiteLayout::frameworkDir();
+$nfDocroot = rtrim((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), '/');
+if ($nfDocroot !== '' && is_dir($nfDocroot)) {
+	$nfSingle = nfSiteLayout::isFrameworkRoot($nfDocroot, $nfFw);
+	if (!$nfSingle) {
+		foreach (nfSiteLayout::checkLinks($nfDocroot, $nfFw) as $l) {
+			if (in_array($l['status'], ['ok', 'file'], true)) {
+				ok(htmlspecialchars($l['message']));
+			} else {
+				fail(htmlspecialchars($l['message']));
+				$errores[] = 'Liga al framework: ' . htmlspecialchars($l['message']) . ' (install.sh --mode=multi la crea)';
+			}
+		}
+		$nfAg = nfSiteLayout::installAgents($nfDocroot, $nfFw);
+		foreach ($nfAg['created'] as $f) {
+			ok('Creado ' . htmlspecialchars($f) . ' (contexto para agentes de IA: no modificar el framework)');
+		}
+		foreach ($nfAg['failed'] as $f) {
+			$errores[] = 'No se pudo crear ' . htmlspecialchars($f) . ': ejecute <code>php ' . htmlspecialchars($nfFw) . '/nframework/test.php --host='
+				. htmlspecialchars($_SERVER['HTTP_HOST'] ?? '') . ' --docroot=' . htmlspecialchars($nfDocroot) . '</code> con un usuario que pueda escribir en el document root';
+		}
+		if (nfSiteLayout::gitRoot($nfDocroot) === $nfDocroot || is_file($nfDocroot . '/.gitignore')) {
+			$nfIgn = nfSiteLayout::missingGitignore($nfDocroot);
+			if ($nfIgn === null || $nfIgn) {
+				$nfAdded = nfSiteLayout::writeGitignore($nfDocroot);
+				if ($nfAdded) {
+					ok('.gitignore del sitio: agregadas ' . htmlspecialchars(implode(' ', $nfAdded)));
+				} else {
+					warn('El .gitignore del sitio no excluye ' . htmlspecialchars(implode(' ', $nfIgn ?? nfSiteLayout::gitignore())) . ' (no se pudo escribir)');
+				}
+			} else {
+				ok('.gitignore del sitio excluye las ligas al framework');
+			}
+		}
+	}
+	$nfAgentErrors = [];
+	foreach (nfSiteLayout::checkAgents($nfDocroot, $nfFw) as $a) {
+		$line = 'IA: ' . htmlspecialchars($a['file']) . ' — ' . htmlspecialchars($a['message']);
+		if ($a['status'] === 'ok') {
+			ok($line);
+		} else {
+			fail($line);
+			$nfAgentErrors[] = htmlspecialchars($a['file']) . ' ' . htmlspecialchars($a['message']);
+		}
+	}
+	if ($nfAgentErrors) {
+		$errores[] = 'Los agentes de IA no reciben el contexto del framework (no sabrán que no deben modificarlo): '
+			. implode('; ', $nfAgentErrors) . '. Plantillas: nfSiteLayout::agentsMd() / claudeMd().';
+	}
+}
+
 // Archivos que no deben descargarse por web (.git, includes/, *.log, composer.*, ocultos): se piden al propio
 // sitio ($config['url']) y cualquier respuesta 200 es un error. Ver nfIsBlockedPath() y docs/security.php.
 function nfTestHttpStatus(string $url): int

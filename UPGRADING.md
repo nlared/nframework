@@ -6,7 +6,7 @@ entradas.
 
 ## Cómo actualizar un sitio
 
-1. Actualice el código del framework: Admin → Actualizar → **Pull**. Si Pull no puede (rama sin upstream o
+1. Actualice el código del framework: Admin → Actualizar framework → **Pull**. Si Pull no puede (rama sin upstream o
    historial distinto), use **Forzar actualización**.
 2. Las **migraciones de base de datos** (`upgrades/*.php`) se aplican solas al terminar el paso 1. También se
    pueden aplicar en Admin → Actualizar → Migraciones, o con
@@ -20,6 +20,25 @@ entradas.
 Ver `docs/upgrades.php`.
 
 # 2026.5
+
+## 2026-12-18 — Actualizar framework / Actualizar proyecto, y contexto para agentes de IA en los sitios
+
+- Admin → Actualizar se dividió en **Actualizar framework** (`/admin/update/`, el repositorio de nframework) y
+  **Actualizar proyecto** (`/admin/update/project.php`, el repositorio del sitio; si no tiene, lo inicia con un
+  `.gitignore` que excluye las ligas al framework). Los dos tienen Git, Composer (el proyecto, solo si tiene
+  `composer.json`) y Migraciones, y ahora también **Commit** (de los archivos elegidos, con autor) y **Push**.
+  Para remotos HTTPS se capturan usuario y token en «Credenciales de git»: no se guardan en el servidor (git las
+  recibe por `GIT_ASKPASS`) y, si el remoto las pide, el panel se abre solo. Clases nuevas `nfGit` y `nfSiteLayout`.
+- Las peticiones AJAX de Admin → Actualizar exigen el token CSRF: recargue la página si quedó abierta de antes.
+- `nframework/test.php` revisa en multisitio las ligas del document root (`nfSiteLayout::LINKS`), **crea
+  `AGENTS.md` y `CLAUDE.md` en el sitio si no existen** (apuntan al `AGENTS.md` del framework con su ruta real y
+  dicen qué carpetas no deben modificarse), avisa si los que existen no apuntan al framework, revisa que
+  `AGENTS.md`, `docs/components.json` y `llms.txt` del framework se puedan leer y, si el sitio tiene repositorio o
+  `.gitignore`, le agrega las entradas de las ligas que falten.
+- **Revise:** si el sitio ya tenía `AGENTS.md`/`CLAUDE.md`, que mencionen `<framework>/AGENTS.md` (test.php lo
+  indica). Si el repositorio del sitio ya incluía las ligas: `git rm --cached admin nframework router.php`.
+  Si el repositorio es de otro usuario y el servidor web no puede hacer commit, la salida sugiere el
+  `chgrp`/`core.sharedRepository` necesario.
 
 ## 2026-12-18 — Admin → Notificaciones
 
