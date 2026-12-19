@@ -41,7 +41,7 @@ foreach (array_slice($argv, 1) as $arg) {
         exit(1);
     }
 }
-if ($host === null || !preg_match('/^[A-Za-z0-9.\-]+(:\d+)?$/', $host)) {
+if ($host === null || !preg_match('/^[A-Za-z0-9._\-]+(:\d+)?$/', $host)) {
     fwrite(STDERR, "Indique --host=<dominio> (elige el bloque de includes/config.php).\n");
     exit(1);
 }
