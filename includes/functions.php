@@ -1093,7 +1093,7 @@ function nfSiteHost(): string
         }
     }
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-    return preg_match('/^[A-Za-z0-9.\-]+(:\d+)?$/', $host) ? $host : 'localhost';
+    return preg_match('/^[A-Za-z0-9._\-]+(:\d+)?$/', $host) ? $host : 'localhost';
 }
 
 /**

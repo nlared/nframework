@@ -50,7 +50,7 @@ const SITE_LIMITS = [
 const SITE_HOST_PATTERN = '^([A-Za-z0-9]([A-Za-z0-9.\-]*[A-Za-z0-9])?)?$';
 const SITE_KEY_PATTERN = '^[A-Za-z0-9_\-]*$';
 const SITE_EMAIL_PATTERN = '^([^@\s]+@[^@\s]+\.[^@\s]+)?$';
-const SITE_URL_PATTERN = '^(https?://[A-Za-z0-9.\-]+(:[0-9]+)?/?)?$';
+const SITE_URL_PATTERN = '^(https?://[A-Za-z0-9._\-]+(:[0-9]+)?/?)?$';
 
 /**
  * Opciones comunes de un campo de texto con límite de longitud.
@@ -114,7 +114,8 @@ function siteConfigError(array $data, array $timezones, array $themes, array $pd
 		}
 	}
 	$url = $text('url');
-	if ($url !== '' && (!filter_var($url, FILTER_VALIDATE_URL) || !preg_match('#^https?://[^/]+/?$#i', $url))) {
+	// FILTER_VALIDATE_URL rechaza el guion bajo en el dominio, aunque DNS y los navegadores lo aceptan.
+	if ($url !== '' && (!filter_var(str_replace('_', '-', $url), FILTER_VALIDATE_URL) || !preg_match('#^https?://[^/]+/?$#i', $url))) {
 		$errors[] = 'La URL pública debe ser solo esquema y dominio, p. ej. https://www.ejemplo.com';
 	}
 	foreach (['email' => 'El correo del webmaster', 'smtp.fromemail' => 'El correo del remitente', 'letsencrypt_email' => 'El correo de Let\'s Encrypt'] as $field => $label) {

@@ -84,7 +84,7 @@ confirmar() {
 SUDO=""
 if [ "$(id -u)" -ne 0 ]; then SUDO="sudo"; fi
 
-if [ -n "$HOST" ] && ! [[ "$HOST" =~ ^[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
+if [ -n "$HOST" ] && ! [[ "$HOST" =~ ^[A-Za-z0-9._-]+(:[0-9]+)?$ ]]; then
     error "Dominio inválido: $HOST"; exit 1
 fi
 

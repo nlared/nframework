@@ -42,7 +42,7 @@ if (PHP_SAPI === 'cli') {
 		fwrite(STDERR, "Aviso: no se indicó --host=<dominio>; se usa 'localhost' (bloque default de config.php).\n");
 		$cliHost = 'localhost';
 	}
-	if (!preg_match('/^[A-Za-z0-9.\-]+(:\d+)?$/', $cliHost)) {
+	if (!preg_match('/^[A-Za-z0-9._\-]+(:\d+)?$/', $cliHost)) {
 		fwrite(STDERR, "Host inválido: $cliHost\n");
 		exit(1);
 	}
@@ -856,7 +856,7 @@ function nfTestHttpStatus(string $url): int
 }
 // Sin 'url' en config.php, el host de la petición (en CLI, el de --host), como nfSiteHost().
 $siteUrl = rtrim((string) ($config['url'] ?? ''), '/');
-if ($siteUrl === '' && preg_match('/^[A-Za-z0-9.\-]+(:\d+)?$/', $_SERVER['HTTP_HOST'] ?? '')) {
+if ($siteUrl === '' && preg_match('/^[A-Za-z0-9._\-]+(:\d+)?$/', $_SERVER['HTTP_HOST'] ?? '')) {
 	$siteUrl = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'];
 }
 if ($siteUrl === '' || !function_exists('curl_init')) {
