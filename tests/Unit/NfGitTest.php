@@ -57,7 +57,11 @@ class NfGitTest extends TestCase
         for ($i = 0; $i < (int) $env['GIT_CONFIG_COUNT']; $i++) {
             $keys[$env['GIT_CONFIG_KEY_' . $i]] = $env['GIT_CONFIG_VALUE_' . $i];
         }
-        $this->assertSame(['safe.directory' => '/tmp/repo', 'credential.helper' => ''], $keys);
+        $this->assertSame(['safe.directory' => '/tmp/repo'], $keys);
+        // Ninguna variable vacía: proc_open las descarta y git fallaría con "missing config value".
+        $this->assertNotContains('', $env);
+        $this->assertSame(['-c', 'credential.helper='], \nfGit::credentialArgs(['user' => 'ana', 'pass' => 's3cr3t']));
+        $this->assertSame([], \nfGit::credentialArgs(null));
         $this->assertArrayNotHasKey('NF_GIT_PASS', $git->env());
 
         // El script responde usuario y contraseña según el prompt de git.
@@ -66,6 +70,22 @@ class NfGitTest extends TestCase
         $this->assertSame("ana\n", $user);
         $this->assertSame("s3cr3t\n", $pass);
         exec('rm -rf ' . escapeshellarg($home));
+    }
+
+    public function testGitRunsWithCredentials(): void
+    {
+        if (trim((string) shell_exec('command -v git')) === '') {
+            $this->markTestSkipped('git no está instalado');
+        }
+        $dir = sys_get_temp_dir() . '/nfgit-cred-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        $git = new \nfGit($dir, sys_get_temp_dir());
+        $git->run(['init', '-q']);
+        // Antes fallaba con "missing config value GIT_CONFIG_VALUE_1" en cuanto había credenciales.
+        $r = $git->run(['config', '--get-all', 'credential.helper'], ['user' => 'ana', 'pass' => 's3cr3t']);
+        $this->assertSame(0, $r['code'], $r['output']);
+        $this->assertSame('', $r['output']);
+        exec('rm -rf ' . escapeshellarg($dir));
     }
 
     public function testCommitOnlySelectedChangedFiles(): void

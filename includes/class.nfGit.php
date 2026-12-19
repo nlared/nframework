@@ -67,7 +67,6 @@ class nfGit
             $env['GIT_ASKPASS'] = $this->askpass();
             $env['NF_GIT_USER'] = (string) $cred['user'];
             $env['NF_GIT_PASS'] = (string) $cred['pass'];
-            $config['credential.helper'] = '';   // ni lee ni guarda credenciales de helpers del sistema
         }
         $env['GIT_CONFIG_COUNT'] = (string) count($config);
         $i = 0;
@@ -109,6 +108,19 @@ class nfGit
     }
 
     /**
+     * Argumentos de git que desactivan los credential helpers del sistema (ni leen ni guardan las credenciales).
+     * Va en la línea de comandos y no en GIT_CONFIG_*: proc_open descarta las variables de entorno con valor vacío y
+     * git falla con "missing config value".
+     *
+     * @param array{user?: string, pass?: string}|null $cred
+     * @return list<string>
+     */
+    public static function credentialArgs(?array $cred): array
+    {
+        return self::hasCredentials($cred) ? ['-c', 'credential.helper='] : [];
+    }
+
+    /**
      * Ejecuta git en el repositorio (argv, sin shell).
      *
      * @param list<string> $args
@@ -117,7 +129,7 @@ class nfGit
      */
     public function run(array $args, ?array $cred = null): array
     {
-        $proc = proc_open(array_merge(['git', '-C', $this->dir], $args), [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, $this->dir, $this->env($cred));
+        $proc = proc_open(array_merge(['git', '-C', $this->dir], self::credentialArgs($cred), $args), [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, $this->dir, $this->env($cred));
         if (!is_resource($proc)) {
             return ['code' => -1, 'output' => 'No se pudo ejecutar git.'];
         }
