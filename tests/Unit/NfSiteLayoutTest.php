@@ -114,6 +114,75 @@ class NfSiteLayoutTest extends TestCase
         $this->assertSame(realpath($this->site), \nfSiteLayout::gitRoot($this->site . '/sub'));
     }
 
+    public function testFrameworkCatalogMatchesTheRepository(): void
+    {
+        $root = dirname(__DIR__, 2);
+        foreach (\nfSiteLayout::FRAMEWORK_FILES as $path => [$required, $generated, $purpose]) {
+            $this->assertNotSame('', $purpose, "$path sin descripción");
+            if (!$generated) {
+                $this->assertFileExists($root . '/' . $path, "$path está en el catálogo pero no en el repositorio");
+            }
+        }
+        // Lo que se liga en los sitios y lo que leen los agentes está en el catálogo con el nivel correcto.
+        // (una liga a una carpeta queda cubierta por un archivo necesario dentro de ella, p. ej. admin/common2.php).
+        $required = array_keys(array_filter(\nfSiteLayout::FRAMEWORK_FILES, fn($f) => $f[0]));
+        foreach (\nfSiteLayout::LINKS as $target) {
+            $covered = array_filter($required, fn($r) => $r === $target || str_starts_with($r, $target . '/'));
+            $this->assertNotEmpty($covered, "la liga necesaria $target debe estar entre los archivos necesarios");
+        }
+        foreach (\nfSiteLayout::DEV_LINKS + array_flip(\nfSiteLayout::AGENT_SOURCES) as $k => $target) {
+            $path = is_string($target) ? $target : $k;
+            $this->assertFileExists($root . '/' . $path);
+        }
+        foreach (\nfSiteLayout::AGENT_SOURCES as $path) {
+            $this->assertFalse(\nfSiteLayout::FRAMEWORK_FILES[$path][0], "$path es opcional");
+        }
+    }
+
+    public function testGeneratedFilesAreNotVersioned(): void
+    {
+        $root = dirname(__DIR__, 2);
+        if (!is_dir($root . '/.git') || trim((string) shell_exec('command -v git')) === '') {
+            $this->markTestSkipped('sin git');
+        }
+        foreach (\nfSiteLayout::FRAMEWORK_FILES as $path => [, $generated]) {
+            exec('git -C ' . escapeshellarg($root) . ' -c safe.directory=* check-ignore -q ' . escapeshellarg($path), $o, $code);
+            $this->assertSame($generated ? 0 : 1, $code, $generated ? "$path se genera: debe estar en .gitignore" : "$path debe estar versionado");
+        }
+    }
+
+    public function testCheckFrameworkSeparatesRequiredAndOptional(): void
+    {
+        $byPath = [];
+        foreach (\nfSiteLayout::checkFramework($this->fw) as $f) {
+            $byPath[$f['path']] = $f;
+        }
+        $this->assertSame(array_keys(\nfSiteLayout::FRAMEWORK_FILES), array_keys($byPath));
+        $this->assertSame('ok', $byPath['router.php']['status']);
+        $this->assertTrue($byPath['router.php']['required']);
+        $this->assertSame('missing', $byPath['includes/include.php']['status']);
+        $this->assertTrue($byPath['includes/include.php']['required']);
+        $this->assertSame('ok', $byPath['llms.txt']['status']);
+        $this->assertFalse($byPath['llms.txt']['required']);
+        $this->assertSame('missing', $byPath['sat']['status']);
+        $this->assertFalse($byPath['sat']['required']);
+
+        // La copia real del repositorio tiene todo lo necesario que viene en git.
+        foreach (\nfSiteLayout::checkFramework(dirname(__DIR__, 2)) as $f) {
+            if ($f['required'] && !$f['generated']) {
+                $this->assertSame('ok', $f['status'], $f['path']);
+            }
+        }
+    }
+
+    public function testLinksMarkOptionalDevLinks(): void
+    {
+        $req = array_column(\nfSiteLayout::checkLinks($this->site, $this->fw, true), 'required', 'path');
+        $this->assertTrue($req['admin']);
+        $this->assertFalse($req['docs']);
+        $this->assertFalse($req['css/index.css']);
+    }
+
     public function testReferencedFrameworks(): void
     {
         $text = "@/opt/nframework/AGENTS.md\nlea `/var/www/fw/AGENTS.md` y @AGENTS.md";

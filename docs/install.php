@@ -66,7 +66,16 @@ TXT, 'text') ?>
 		<li><code>docs/</code> solo con <code>--docs</code>, en desarrollo. Los agentes de IA leen la documentación directamente en la carpeta del framework.</li>
 		<li><code>src/</code>, <code>stubs/</code> (paquete Laravel), <code>tests/</code> y <code>upgrades/</code> son del repositorio del framework, no de los sitios.</li>
 	</ul>
-	<p><code>nframework/test.php</code> revisa que estén las ligas necesarias.</p>
+	<p><code>nframework/test.php</code> revisa que estén las ligas necesarias (las de desarrollo solo se informan) y la copia del framework contra el catálogo <code>nfSiteLayout::FRAMEWORK_FILES</code>:</p>
+	<table class="table striped compact">
+		<thead><tr><th>Archivo o carpeta</th><th>Nivel</th><th>Para qué</th></tr></thead>
+		<tbody>
+<?php foreach (nfSiteLayout::FRAMEWORK_FILES as $nfPath => [$nfReq, $nfGen, $nfPurpose]) { ?>
+			<tr><td><code><?= htmlspecialchars($nfPath) ?></code></td><td><?= $nfReq ? '<b>Necesario</b>' : 'Opcional' ?><?= $nfGen ? ' (se genera al instalar)' : '' ?></td><td><?= htmlspecialchars($nfPurpose) ?></td></tr>
+<?php } ?>
+		</tbody>
+	</table>
+	<p>Si falta uno necesario, el diagnóstico lo marca como error; un opcional ausente solo se informa, con lo que deja de estar disponible.</p>
 
 	<h4 id="agentes">Agentes de IA</h4>
 	<p>Para que un agente (Claude Code, Codex, Cursor, Copilot...) que trabaja en el sitio sepa que las ligas son del framework y no las modifique, el sitio tiene su <code>AGENTS.md</code> y su <code>CLAUDE.md</code>. <code>test.php --docroot=...</code> los crea si no existen (nunca los sobrescribe) con la ruta real del framework, y en cada ejecución revisa que apunten a ella y que se puedan leer <code>AGENTS.md</code>, <code>docs/components.json</code> y <code>llms.txt</code> del framework. El <code>AGENTS.md</code> generado:</p>

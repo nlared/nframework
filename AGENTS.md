@@ -81,6 +81,12 @@ Cada sitio tiene su `AGENTS.md` y su `CLAUDE.md` que apuntan a este archivo con 
 `AGENTS.md`, `docs/components.json` y `llms.txt` del framework, que estén las ligas y que el `.gitignore` del sitio
 las excluya.
 
+`nfSiteLayout::FRAMEWORK_FILES` es el catálogo de la copia del framework: qué es **necesario** (sin él no funciona:
+`router.php`, `includes/include.php`, `config.php`, `vendor/`, `nframework/router.php`, `admin/`, `upgrades/`...) y qué
+es **opcional** (`sat/`, `docs/`, `AGENTS.md`, `llms.txt`, `composer.phar`, `tests/`, `src/`), y para qué sirve cada
+uno. `test.php` marca como error un necesario que falte e informa los opcionales ausentes. Si agrega al framework un
+archivo del que dependa el arranque, regístrelo ahí (`NfSiteLayoutTest` revisa que el catálogo coincida con el repositorio).
+
 ## Comandos
 
 ```bash

@@ -757,15 +757,42 @@ if ($dbOk) {
 require_once 'class.nfSiteLayout.php';
 $nfFw = nfSiteLayout::frameworkDir();
 $nfDocroot = rtrim((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), '/');
+// Archivos del framework: los necesarios son error si faltan; los opcionales solo se informan (qué deja de estar disponible).
+$nfFwOk = 0;
+$nfFwRequired = 0;
+foreach (nfSiteLayout::checkFramework($nfFw) as $f) {
+	$nfLabel = htmlspecialchars($f['path']) . ' — ' . htmlspecialchars($f['purpose']);
+	if ($f['required']) {
+		$nfFwRequired++;
+		if ($f['status'] === 'ok') {
+			$nfFwOk++;
+		} else {
+			fail('Necesario: ' . $nfLabel . ($f['status'] === 'unreadable' ? ' (sin permiso de lectura)' : ' (no existe)'));
+			$errores[] = 'Falta un archivo necesario del framework: ' . htmlspecialchars($nfFw . '/' . $f['path'])
+				. ($f['generated'] ? ' (se genera al instalar: ./install.sh)' : ' (viene en el repositorio: Admin → Actualizar framework → Forzar, o git checkout)');
+		}
+	} elseif ($f['status'] === 'ok') {
+		ok('Opcional: ' . $nfLabel);
+	} else {
+		warn('Opcional ausente: ' . $nfLabel . ($f['status'] === 'unreadable' ? ' (sin permiso de lectura)' : ' — no disponible'));
+	}
+}
+if ($nfFwOk === $nfFwRequired) {
+	ok("Archivos necesarios del framework: $nfFwOk de $nfFwRequired en " . htmlspecialchars($nfFw));
+}
 if ($nfDocroot !== '' && is_dir($nfDocroot)) {
 	$nfSingle = nfSiteLayout::isFrameworkRoot($nfDocroot, $nfFw);
 	if (!$nfSingle) {
-		foreach (nfSiteLayout::checkLinks($nfDocroot, $nfFw) as $l) {
+		foreach (nfSiteLayout::checkLinks($nfDocroot, $nfFw, true) as $l) {
 			if (in_array($l['status'], ['ok', 'file'], true)) {
-				ok(htmlspecialchars($l['message']));
+				ok(($l['required'] ? '' : 'Opcional: ') . htmlspecialchars($l['message']));
+			} elseif (!$l['required']) {
+				if ($l['status'] !== 'missing') {
+					warn('Liga opcional: ' . htmlspecialchars($l['message']));
+				}   // las de desarrollo (/docs) normalmente no están: no se informa
 			} else {
 				fail(htmlspecialchars($l['message']));
-				$errores[] = 'Liga al framework: ' . htmlspecialchars($l['message']) . ' (install.sh --mode=multi la crea)';
+				$errores[] = 'Liga necesaria al framework: ' . htmlspecialchars($l['message']) . ' (install.sh --mode=multi la crea)';
 			}
 		}
 		$nfAg = nfSiteLayout::installAgents($nfDocroot, $nfFw);

@@ -35,6 +35,10 @@ Ver `docs/upgrades.php`.
   dicen qué carpetas no deben modificarse), avisa si los que existen no apuntan al framework, revisa que
   `AGENTS.md`, `docs/components.json` y `llms.txt` del framework se puedan leer y, si el sitio tiene repositorio o
   `.gitignore`, le agrega las entradas de las ligas que falten.
+- `test.php` revisa también la copia del framework contra `nfSiteLayout::FRAMEWORK_FILES`: un archivo necesario
+  que falte (`router.php`, `includes/include.php`, `config.php`, `vendor/`, `admin/`, `upgrades/`...) es error; los
+  opcionales (`sat/`, `docs/`, `AGENTS.md`, `llms.txt`, `composer.phar`, `tests/`, `src/`) solo se informan. Las ligas
+  de desarrollo (`/docs`, `/css/index.css`) se informan como opcionales.
 - **Revise:** si el sitio ya tenía `AGENTS.md`/`CLAUDE.md`, que mencionen `<framework>/AGENTS.md` (test.php lo
   indica). Si el repositorio del sitio ya incluía las ligas: `git rm --cached admin nframework router.php`.
   Si el repositorio es de otro usuario y el servidor web no puede hacer commit, la salida sugiere el

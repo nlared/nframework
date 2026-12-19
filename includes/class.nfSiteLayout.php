@@ -38,6 +38,44 @@ class nfSiteLayout
         'css/index.css' => 'css/index.css',
     ];
 
+    /**
+     * Archivos y carpetas de la copia del framework: ruta relativa => [necesario, generado, para qué sirve].
+     * Necesario: sin él el framework no funciona (o deja de funcionar el panel, el tema o las migraciones).
+     * Opcional: solo lo usa una función concreta, el desarrollo o los agentes de IA; puede faltar en producción.
+     * Generado: no está en git (lo crean install.sh / composer); el resto viene en el repositorio.
+     */
+    public const FRAMEWORK_FILES = [
+        'router.php' => [true, false, 'front controller (rutas, páginas del CMS, crouter.php del sitio)'],
+        'includes/include.php' => [true, false, 'bootstrap de cada página'],
+        'includes/functions.php' => [true, false, 'funciones de apoyo'],
+        'includes/class.Base.php' => [true, false, 'componentes de formulario y dataset'],
+        'includes/class.UIManager.php' => [true, false, 'plantilla HTML'],
+        'includes/Browser.php' => [true, false, 'detección del navegador'],
+        'includes/i18n/es-MX.php' => [true, false, 'textos en español'],
+        'includes/i18n/en-US.php' => [true, false, 'textos en inglés'],
+        'includes/config.php' => [true, true, 'configuración por dominio (copia de config.example.php)'],
+        'includes/vendor/autoload.php' => [true, true, 'dependencias de composer (cd includes && php composer.phar install)'],
+        'nframework/router.php' => [true, false, 'rutas integradas (/account, OAuth, imágenes, nftables...)'],
+        'nframework/templates' => [true, false, 'plantillas Twig de las rutas integradas'],
+        'nframework/css/nframework.css' => [true, false, 'tema (tokens --nf-*)'],
+        'nframework/upgrade.php' => [true, false, 'migraciones por CLI (las usa Admin → Actualizar)'],
+        'admin/common2.php' => [true, false, 'panel de administración'],
+        'upgrades' => [true, false, 'migraciones de datos del framework'],
+        'VERSION' => [true, false, 'versión del framework (migraciones)'],
+        'img/bg-1.jpg' => [true, false, 'fondo de las pantallas de cuenta'],
+        'img/bg-2.jpg' => [true, false, 'fondo de las pantallas de cuenta'],
+        'img/nlarednf.png' => [true, false, 'logo por omisión'],
+        'includes/composer.phar' => [false, true, 'Composer: instalar dependencias y Admin → Actualizar → Composer'],
+        'sat' => [false, false, 'CFDI, e.firma, XSD y catálogos del SAT (solo sitios que facturan)'],
+        'docs' => [false, false, 'documentación ejecutable (desarrollo; la leen los agentes de IA)'],
+        'docs/components.json' => [false, false, 'catálogo de componentes para agentes de IA'],
+        'AGENTS.md' => [false, false, 'contexto para agentes de IA (lo importan los AGENTS.md/CLAUDE.md de los sitios)'],
+        'llms.txt' => [false, false, 'índice para agentes de IA'],
+        'install.sh' => [false, false, 'instalador'],
+        'tests' => [false, false, 'pruebas PHPUnit (desarrollo)'],
+        'src' => [false, false, 'paquete Laravel (make:databindingajax, make:datatableajax)'],
+    ];
+
     /** Archivos del framework que deben poder leer los agentes de IA (rutas relativas a la carpeta del framework). */
     public const AGENT_SOURCES = ['AGENTS.md', 'docs/components.json', 'llms.txt'];
 
@@ -69,12 +107,30 @@ class nfSiteLayout
     }
 
     /**
+     * Revisa la copia del framework contra FRAMEWORK_FILES.
+     *
+     * @param string $frameworkDir
+     * @return list<array{path: string, required: bool, generated: bool, purpose: string, status: string}> status:
+     *     ok | missing | unreadable.
+     */
+    public static function checkFramework(string $frameworkDir): array
+    {
+        $out = [];
+        foreach (self::FRAMEWORK_FILES as $path => [$required, $generated, $purpose]) {
+            $file = rtrim($frameworkDir, '/') . '/' . $path;
+            $status = !file_exists($file) ? 'missing' : (is_readable($file) ? 'ok' : 'unreadable');
+            $out[] = ['path' => $path, 'required' => $required, 'generated' => $generated, 'purpose' => $purpose, 'status' => $status];
+        }
+        return $out;
+    }
+
+    /**
      * Estado de cada liga del document root.
      *
      * @param string $docroot
      * @param string $frameworkDir
      * @param bool $dev Incluir también DEV_LINKS (solo informa: faltar no es un error).
-     * @return list<array{path: string, target: string, status: string, message: string}> status: ok | missing |
+     * @return list<array{path: string, target: string, required: bool, status: string, message: string}> status: ok | missing |
      *     other (liga a otra carpeta) | file (archivo real del sitio con ese nombre) | broken (liga rota).
      */
     public static function checkLinks(string $docroot, string $frameworkDir, bool $dev = false): array
@@ -104,7 +160,7 @@ class nfSiteLayout
                 $status = 'missing';
                 $message = "Falta /$path: ln -s " . escapeshellarg($dest) . ' ' . escapeshellarg($link);
             }
-            $out[] = ['path' => $path, 'target' => $dest, 'status' => $status, 'message' => $message];
+            $out[] = ['path' => $path, 'target' => $dest, 'required' => isset(self::LINKS[$path]), 'status' => $status, 'message' => $message];
         }
         return $out;
     }
