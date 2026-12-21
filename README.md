@@ -31,6 +31,11 @@ helpers for Excel/Word/PDF exports, images, background jobs and Mexican SAT (CFD
 - **Exports** – Excel (PhpSpreadsheet), Word (PhpWord), PDF (Dompdf or LibreOffice/unoconv), Word templates.
 - **Images** – resize, WebP conversion and PDF pages as images through built-in routes (Intervention Image v4).
 - **Background work** – `bgprocess` for long shell commands and a MongoDB job queue (`Job` + `job_worker.php`).
+- **AI providers** – `nfAI` calls the models configured in *Admin → AI* (Anthropic through the official SDK;
+  OpenAI, Gemini, Ollama, LM Studio, vLLM, OpenRouter… over HTTP): JSON answers validated against a schema
+  (`nfAI::json()`) or free text (`nfAI::text()`), the model chosen per call (`'provider:model'`), reasoning effort,
+  and image/PDF attachments. `TablefIA` turns natural-language questions into MongoDB pipelines. API keys are
+  stored encrypted.
 - **i18n** – `es-MX` and `en-US` texts selected from the browser language.
 - **Caching** – local file cache for config, rules, pages and menus (`nfCacheRemember()`), compiled Twig
   templates, and HTTP caching helpers (`serveFile()`, `serveContent()`, `testcache()`).
@@ -271,6 +276,30 @@ ReportJob::dispatch(['month' => '2026-09']);
 
 Run a worker per queue: `HTTP_HOST=www.example.com php includes/job_worker.php reports 5`
 (in CLI `HTTP_HOST` selects the block of `config.php`; without it the `localhost` block is used).
+
+### Calling an AI model
+
+Providers are added in *Admin → AI* (each has a main model and optional extra allowed models); the code picks
+one with a selector: `''` (default provider), `'id'`, `'id:model'` or just `'model'`.
+
+```php
+// Structured extraction from a photo, with low reasoning effort and a cheaper configured model
+$r = nfAI::json('anthropic:claude-haiku-5-5', 'Extract the receipt data.', 'Read the attached receipt.', [
+    'type' => 'object',
+    'properties' => ['total' => ['type' => 'number'], 'date' => ['type' => 'string']],
+    'required' => ['total', 'date'],
+    'additionalProperties' => false,
+], ['files' => ['/var/data/receipts/123.jpg'], 'effort' => 'low']);
+$r['data']['total']; $r['usage']['input']; $r['model'];
+
+// Free text (summaries, drafts, image descriptions)
+$t = nfAI::text('', 'Answer in two lines.', 'Summarize: ' . $note);
+echo htmlspecialchars($t['text']);
+```
+
+`effort` (`low`…`max`) is adjusted to what each provider supports; `files` accepts JPEG, PNG, GIF, WebP and PDF
+(path, data URI or `['data' => $bytes, 'name' => ...]`). Errors throw `RuntimeException` with a user-facing
+message. See `docs/ai.php`.
 
 ## Project structure
 

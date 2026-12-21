@@ -305,7 +305,7 @@
                     "file": "ai.php",
                     "title": "Proveedores de IA",
                     "icon": "mif-lab",
-                    "description": "nfAI: Anthropic, OpenAI, Gemini o modelos locales configurados en Admin → IA; respuestas JSON con esquema."
+                    "description": "nfAI: Anthropic, OpenAI, Gemini o modelos locales configurados en Admin → IA; respuestas JSON con esquema o texto, modelo por llamada, esfuerzo de razonamiento e imágenes/PDF adjuntos."
                 }
             ]
         }
@@ -694,7 +694,7 @@
             "file": "includes/class.nfAI.php",
             "category": "backend",
             "doc": "ai.php",
-            "summary": "Proveedores de IA (Anthropic, OpenAI, Gemini, compatibles con OpenAI) y respuestas JSON con esquema."
+            "summary": "Proveedores de IA (Anthropic, OpenAI, Gemini, compatibles con OpenAI): respuestas JSON con esquema (json()) o texto (text()), selector proveedor:modelo, esfuerzo e imágenes/PDF."
         }
     ]
 }

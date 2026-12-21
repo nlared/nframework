@@ -212,6 +212,113 @@ class NfAITest extends TestCase
         }
     }
 
+    public function testPickByModelSelector(): void
+    {
+        $a = \nfAI::normalize(['id' => 'anthropic', 'type' => 'anthropic', 'model' => 'claude-opus-5-5', 'models' => 'claude-haiku-5-5, claude-sonnet-5-5 claude-opus-5-5']);
+        $o = \nfAI::normalize(['id' => 'ollama', 'preset' => 'ollama', 'type' => 'openai_compatible', 'model' => 'llama3:8b', 'models' => ['qwen3:4b'], 'default' => true]);
+        $this->assertSame(['claude-haiku-5-5', 'claude-sonnet-5-5'], $a['models'], 'lista de texto, sin repetir el principal');
+        $this->assertSame(['claude-opus-5-5', 'claude-haiku-5-5', 'claude-sonnet-5-5'], \nfAI::models($a));
+
+        $this->assertSame('claude-opus-5-5', \nfAI::pick([$a, $o], 'anthropic')['model']);
+        $this->assertSame('claude-haiku-5-5', \nfAI::pick([$a, $o], 'anthropic:claude-haiku-5-5')['model']);
+        $this->assertSame('qwen3:4b', \nfAI::pick([$a, $o], 'ollama:qwen3:4b')['model'], 'el modelo puede llevar «:»');
+        $p = \nfAI::pick([$a, $o], 'claude-sonnet-5-5');
+        $this->assertSame(['anthropic', 'claude-sonnet-5-5'], [$p['id'], $p['model']], 'solo el modelo');
+        $this->assertSame('ollama', \nfAI::pick([$a, $o], 'llama3:8b')['id'], 'modelo con «:» sin id');
+
+        $b = ['id' => 'otro', 'model' => 'claude-haiku-5-5', 'models' => [], 'default' => true];
+        $this->assertSame('otro', \nfAI::pick([$a, $b], 'claude-haiku-5-5')['id'], 'el predeterminado gana');
+
+        foreach (['anthropic:gpt-x' => 'no está configurado en el proveedor', 'nada' => '«nada»'] as $sel => $msg) {
+            try {
+                \nfAI::pick([$a, $o], $sel);
+                $this->fail("Aceptó {$sel}");
+            } catch (\RuntimeException $e) {
+                $this->assertStringContainsString($msg, $e->getMessage());
+            }
+        }
+        $this->assertNotSame('', \nfAI::validationError(['models' => ['bien', 'con espacio']] + $o));
+        $this->assertSame('', \nfAI::validationError($o));
+    }
+
+    public function testEffortAdjustsToProvider(): void
+    {
+        $anthropic = $this->provider('anthropic');
+        $openai = $this->provider('openai');
+        $this->assertSame('max', \nfAI::effortFor($anthropic, 'max'));
+        $this->assertSame('', \nfAI::effortFor($anthropic, ''));
+        $this->assertSame('high', \nfAI::effortFor($openai, 'max'), 'el mayor que no pase del pedido');
+        $this->assertSame('high', \nfAI::effortFor($openai, 'xhigh'));
+        $this->assertSame('low', \nfAI::effortFor($openai, 'low'));
+        $this->assertSame('', \nfAI::effortFor($this->provider('gemini'), 'high'), 'sin esfuerzo en el catálogo');
+        $this->assertSame('', \nfAI::effortFor($this->provider('ollama'), 'low'));
+
+        $p = \nfAI::withOptions($openai, ['effort' => 'max', 'model' => 'otro', 'max_tokens' => 500, 'timeout' => 9999]);
+        $this->assertSame(['high', 'otro', 500, 600], [$p['effort'], $p['model'], $p['max_tokens'], $p['timeout']]);
+        $this->assertSame('medium', \nfAI::withOptions($this->provider('openai', ['effort' => 'medium']), [])['effort'], 'el del proveedor');
+        $this->assertSame('high', \nfAI::buildRequest($p, 'k', 'S', 'U', self::SCHEMA)['body']['reasoning_effort']);
+
+        $this->expectException(\RuntimeException::class);
+        \nfAI::effortFor($anthropic, 'extremo');
+    }
+
+    public function testFiles(): void
+    {
+        // PNG de 1×1.
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
+        $path = tempnam(sys_get_temp_dir(), 'nfai') . '.png';
+        file_put_contents($path, $png);
+        try {
+            $f = \nfAI::file($path);
+            $this->assertSame(['mime' => 'image/png', 'data' => base64_encode($png), 'name' => basename($path)], $f);
+        } finally {
+            unlink($path);
+        }
+        $this->assertSame('image/png', \nfAI::file('data:image/png;base64,' . base64_encode($png))['mime']);
+        $pdf = \nfAI::file(['data' => "%PDF-1.4\n%âãÏÓ\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF", 'name' => '../factura.pdf']);
+        $this->assertSame(['application/pdf', 'factura.pdf'], [$pdf['mime'], $pdf['name']]);
+
+        foreach (['/no/existe.png', 'data:image/png;base64,***', ['data' => '<?php echo 1;', 'mime' => 'image/png']] as $bad) {
+            try {
+                \nfAI::file($bad);
+                $this->fail('Aceptó un adjunto inválido');
+            } catch (\RuntimeException $e) {
+                $this->assertNotSame('', $e->getMessage());
+            }
+        }
+
+        $img = ['mime' => 'image/png', 'data' => 'QUJD', 'name' => 'a.png'];
+        $doc = ['mime' => 'application/pdf', 'data' => 'UERG', 'name' => 'f.pdf'];
+        $r = \nfAI::buildRequest($this->provider('openai'), 'k', 'S', 'Lee', self::SCHEMA, 'x', [$img, $doc]);
+        $this->assertSame([
+            ['type' => 'image_url', 'image_url' => ['url' => 'data:image/png;base64,QUJD']],
+            ['type' => 'file', 'file' => ['filename' => 'f.pdf', 'file_data' => 'data:application/pdf;base64,UERG']],
+            ['type' => 'text', 'text' => 'Lee'],
+        ], $r['body']['messages'][1]['content']);
+        $r = \nfAI::buildRequest($this->provider('gemini'), 'k', 'S', 'Lee', self::SCHEMA, 'x', [$img]);
+        $this->assertSame([['inlineData' => ['mimeType' => 'image/png', 'data' => 'QUJD']], ['text' => 'Lee']], $r['body']['contents'][0]['parts']);
+        $this->assertSame('Lee', \nfAI::anthropicContent('Lee', []));
+        $this->assertSame([
+            ['type' => 'image', 'source' => ['type' => 'base64', 'mediaType' => 'image/png', 'data' => 'QUJD']],
+            ['type' => 'document', 'source' => ['type' => 'base64', 'mediaType' => 'application/pdf', 'data' => 'UERG'], 'title' => 'f.pdf'],
+            ['type' => 'text', 'text' => 'Lee'],
+        ], \nfAI::anthropicContent('Lee', [$img, $doc]));
+    }
+
+    public function testTextMode(): void
+    {
+        $r = \nfAI::buildRequest($this->provider('deepseek'), 'k', 'S', 'U', null);
+        $this->assertArrayNotHasKey('response_format', $r['body']);
+        $this->assertSame('S', $r['body']['messages'][0]['content'], 'sin esquema en las instrucciones');
+        $r = \nfAI::buildRequest($this->provider('gemini'), 'k', 'S', 'U', null);
+        $this->assertSame(['maxOutputTokens' => 16000], $r['body']['generationConfig']);
+
+        $ok = json_encode(['model' => 'm', 'choices' => [['finish_reason' => 'stop', 'message' => ['content' => 'Hola']]]]);
+        $this->assertSame(['text' => 'Hola', 'usage' => ['input' => 0, 'output' => 0, 'cache' => 0], 'model' => 'm'], \nfAI::parseResponse('openai', 200, $ok, false));
+        $this->expectException(\RuntimeException::class);
+        \nfAI::parseResponse('openai', 200, json_encode(['choices' => [['finish_reason' => 'stop', 'message' => ['content' => ' ']]]]), false);
+    }
+
     public function testTablefiaAnswerSchemaAndNormalization(): void
     {
         $schema = \TablefIA::answerSchema(['collections' => ['pedidos' => [], 'clientes' => []]]);

@@ -19,6 +19,20 @@ entradas.
 
 Ver `docs/upgrades.php`.
 
+# Sin publicar
+
+## 2026-12-20 — IA: modelo por llamada, esfuerzo de razonamiento, imágenes/PDF y texto libre
+
+- `nfAI::json()` acepta, en lugar del arreglo de `nfAI::provider()`, un selector: `''`, `'id'`, `'id:modelo'` o
+  `'modelo'`. Admin → IA tiene el campo **Otros modelos permitidos** por proveedor; `'id:modelo'` solo acepta el
+  modelo principal o uno de esa lista. TablefIA lo acepta en `'provider'`. Nueva `nfAI::text()` para respuestas en
+  texto libre y opciones `files`/`images` (JPEG, PNG, GIF, WebP o PDF) y `timeout` en las dos.
+- **Cambio de comportamiento:** el `effort` de la llamada (o de TablefIA) se ajusta a lo que admite el proveedor
+  (`max` en OpenAI → `high`; en Gemini y compatibles se ignora) en lugar de enviarse tal cual, y un nivel
+  desconocido lanza `RuntimeException` antes de llamar a la IA. Busque en el sitio: `grep -rn "'effort'" --include=*.php .`
+- `nfAI::buildRequest()` y `nfAI::parseResponse()` tienen parámetros opcionales nuevos (adjuntos, modo texto); las
+  llamadas existentes no cambian.
+
 # 2026.5
 
 ## 2026-12-18 — Actualizar framework / Actualizar proyecto, y contexto para agentes de IA en los sitios

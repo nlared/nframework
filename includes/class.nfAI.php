@@ -24,12 +24,24 @@ use Anthropic\Core\Exceptions\RateLimitException;
  *   ]);
  *   $r['data']['rfc']; $r['usage']['input']; $r['model'];
  *
+ *   // Modelo de los configurados en el proveedor, esfuerzo de razonamiento e imágenes/PDF adjuntos:
+ *   $r = nfAI::json('anthropic:claude-haiku-5-5', $sistema, 'Lee el ticket.', $schema, [
+ *       'effort' => 'low',
+ *       'files' => ['/var/data/tickets/123.jpg', ['data' => $bytesPdf, 'name' => 'factura.pdf']],
+ *   ]);
+ *   $t = nfAI::text('', 'Responde breve.', 'Resume este texto: …');   // texto libre: $t['text']
+ *
  * Llaves: cada proveedor guarda la suya cifrada (AES-256-GCM) con $config['ai_key'], que va solo en
  * config.php: un respaldo de la base no basta para usarlas. También acepta 'env:VARIABLE' para leerla del
  * entorno sin guardarla. Ver docs/ai.php.
  *
- * Proveedor: {id, name, preset, type: anthropic|openai|gemini|openai_compatible, base_url, model, api_key
- * (cifrada, 'env:...' o ''), effort, json_mode: schema|object|prompt, max_tokens, timeout, default}.
+ * Proveedor: {id, name, preset, type: anthropic|openai|gemini|openai_compatible, base_url, model, models
+ * (otros modelos permitidos además de model), api_key (cifrada, 'env:...' o ''), effort, json_mode:
+ * schema|object|prompt, max_tokens, timeout, default}.
+ *
+ * Selector de proveedor (provider(), json(), text(), 'provider' de TablefIA): '' = predeterminado, 'id' = ese
+ * proveedor con su modelo principal, 'id:modelo' = ese proveedor con uno de sus modelos configurados, o solo
+ * 'modelo' = el primer proveedor que lo tenga configurado (empezando por el predeterminado).
  */
 class nfAI
 {
@@ -37,6 +49,12 @@ class nfAI
     public const TYPES = ['anthropic', 'openai', 'gemini', 'openai_compatible'];
     /** Cómo se pide el JSON: esquema estricto, objeto JSON libre o solo instrucciones en el prompt. */
     public const JSON_MODES = ['schema', 'object', 'prompt'];
+    /** Niveles de esfuerzo de razonamiento, de menor a mayor (cada proveedor admite un subconjunto). */
+    public const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+    /** Tipos de archivo que se pueden adjuntar ('files'/'images' de json() y text()). */
+    public const FILE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
+    /** Tamaño máximo de un adjunto (bytes); el proveedor puede tener un límite menor. */
+    public const FILE_MAX_BYTES = 20 * 1024 * 1024;
 
     /**
      * Configuraciones disponibles para dar de alta un proveedor (Admin → IA). Los modelos son sugerencias:
@@ -112,11 +130,18 @@ class nfAI
     }
 
     /**
-     * Proveedor por id, o el predeterminado con '' (el marcado default, si no el primero).
+     * Proveedor según el selector: '' = predeterminado (el marcado default, si no el primero), 'id',
+     * 'id:modelo' (uno de los modelos configurados del proveedor) o 'modelo'. El arreglo devuelto trae en
+     * 'model' el modelo elegido.
      *
-     * @param string $id
+     *   nfAI::provider();                              // predeterminado
+     *   nfAI::provider('ollama');                      // por id, con su modelo principal
+     *   nfAI::provider('anthropic:claude-haiku-5-5');  // por id y modelo
+     *   nfAI::provider('claude-haiku-5-5');            // el proveedor que tenga ese modelo
+     *
+     * @param string $id Selector.
      * @return array<string, mixed>
-     * @throws RuntimeException Si no hay proveedores o el id no existe.
+     * @throws RuntimeException Si no hay proveedores o el selector no corresponde a ninguno.
      */
     public static function provider(string $id = ''): array
     {
@@ -124,10 +149,10 @@ class nfAI
     }
 
     /**
-     * Elige de $list el proveedor $id o el predeterminado (parte pura de provider()).
+     * Elige de $list el proveedor del selector $id (parte pura de provider()).
      *
      * @param list<array<string, mixed>> $list
-     * @param string $id
+     * @param string $id '', 'id', 'id:modelo' o 'modelo'.
      * @return array<string, mixed>
      * @throws RuntimeException
      */
@@ -136,15 +161,125 @@ class nfAI
         if ($list === []) {
             throw new RuntimeException('No hay proveedores de IA configurados: agréguelos en Admin → IA (o defina anthropic_api_key en config.php).');
         }
+        if ($id === '') {
+            foreach ($list as $p) {
+                if (!empty($p['default'])) {
+                    return $p;
+                }
+            }
+            return $list[0];
+        }
         foreach ($list as $p) {
-            if ($id === '' ? !empty($p['default']) : $p['id'] === $id) {
+            if ($p['id'] === $id) {
                 return $p;
             }
         }
-        if ($id !== '') {
-            throw new RuntimeException('El proveedor de IA «' . $id . '» no está configurado (Admin → IA).');
+        // 'id:modelo' (los ids no llevan ':'; el modelo sí puede, p. ej. llama3:8b).
+        $sep = strpos($id, ':');
+        if ($sep !== false) {
+            [$pid, $model] = [substr($id, 0, $sep), substr($id, $sep + 1)];
+            foreach ($list as $p) {
+                if ($p['id'] === $pid) {
+                    if (!in_array($model, self::models($p), true)) {
+                        throw new RuntimeException('El modelo «' . $model . '» no está configurado en el proveedor de IA «' . $pid . '» (Admin → IA → otros modelos permitidos).');
+                    }
+                    return ['model' => $model] + $p;
+                }
+            }
         }
-        return $list[0];
+        // Solo el modelo: el predeterminado primero.
+        usort($list, fn ($a, $b) => (int) !empty($b['default']) <=> (int) !empty($a['default']));
+        foreach ($list as $p) {
+            if (in_array($id, self::models($p), true)) {
+                return ['model' => $id] + $p;
+            }
+        }
+        throw new RuntimeException('El proveedor o modelo de IA «' . $id . '» no está configurado (Admin → IA).');
+    }
+
+    /**
+     * Modelos que se pueden pedir a un proveedor: el principal y los adicionales configurados.
+     *
+     * @param array<string, mixed> $p
+     * @return list<string>
+     */
+    public static function models(array $p): array
+    {
+        $models = array_merge([(string) ($p['model'] ?? '')], array_map('strval', (array) ($p['models'] ?? [])));
+        return array_values(array_unique(array_filter($models, fn ($m) => $m !== '')));
+    }
+
+    /**
+     * Esfuerzo de razonamiento que admite el proveedor para el nivel pedido: el mismo si lo admite; si no,
+     * el mayor de sus niveles que no pase del pedido (o el menor que tenga). '' si el proveedor no maneja
+     * esfuerzo o no se pidió. Así el código puede pedir 'max' o 'xhigh' aunque el sitio cambie de proveedor.
+     *
+     * @param array<string, mixed> $p Proveedor normalizado.
+     * @param string $effort low|medium|high|xhigh|max o ''.
+     * @return string
+     * @throws RuntimeException Si $effort no es un nivel conocido.
+     */
+    public static function effortFor(array $p, string $effort): string
+    {
+        if ($effort === '') {
+            return '';
+        }
+        $wanted = array_search($effort, self::EFFORTS, true);
+        if ($wanted === false) {
+            throw new RuntimeException('Esfuerzo de razonamiento desconocido «' . $effort . '»: use ' . implode(', ', self::EFFORTS) . '.');
+        }
+        $supported = self::catalog()[$p['preset'] ?? '']['effort'] ?? [];
+        if ($supported === []) {
+            return '';
+        }
+        if (in_array($effort, $supported, true)) {
+            return $effort;
+        }
+        $best = '';
+        foreach (self::EFFORTS as $i => $level) {
+            if ($i <= $wanted && in_array($level, $supported, true)) {
+                $best = $level;
+            }
+        }
+        return $best !== '' ? $best : (string) $supported[0];
+    }
+
+    /**
+     * Normaliza un adjunto: ruta de archivo, data URI ('data:image/png;base64,...') o
+     * ['data' => bytes, 'name' => opcional]. La ruta la decide el código; si viene de la
+     * petición, pásela por basename() y una carpeta fija. El tipo se toma del contenido, no del declarado.
+     *
+     * @param mixed $file
+     * @return array{mime: string, data: string, name: string} data en base64.
+     * @throws RuntimeException Si no existe, es muy grande o el tipo no se admite.
+     */
+    public static function file($file): array
+    {
+        $name = 'archivo';
+        if (is_array($file) && is_string($file['data'] ?? null)) {
+            $bytes = $file['data'];
+            $name = is_string($file['name'] ?? null) && $file['name'] !== '' ? basename($file['name']) : $name;
+        } elseif (is_string($file) && str_starts_with($file, 'data:')) {
+            if (!preg_match('#^data:[a-z]+/[a-z0-9.+-]+;base64,(.*)$#is', $file, $m) || ($bytes = base64_decode($m[1], true)) === false) {
+                throw new RuntimeException('Adjunto de IA con data URI inválido (se espera data:tipo;base64,...).');
+            }
+        } elseif (is_string($file) && $file !== '' && !str_contains($file, "\0") && is_file($file) && is_readable($file)) {
+            if (filesize($file) > self::FILE_MAX_BYTES) {
+                throw new RuntimeException('El adjunto «' . basename($file) . '» pasa de ' . (self::FILE_MAX_BYTES >> 20) . ' MB.');
+            }
+            $bytes = (string) file_get_contents($file);
+            $name = basename($file);
+        } else {
+            throw new RuntimeException('No se encontró el adjunto para la IA' . (is_string($file) && !str_starts_with($file, 'data:') ? ' «' . basename($file) . '»' : '') . '.');
+        }
+        if (strlen($bytes) > self::FILE_MAX_BYTES) {
+            throw new RuntimeException('El adjunto «' . $name . '» pasa de ' . (self::FILE_MAX_BYTES >> 20) . ' MB.');
+        }
+        $mime = (string) (new finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
+        if (!in_array($mime, self::FILE_TYPES, true)) {
+            throw new RuntimeException('Tipo de adjunto no admitido para la IA («' . $name . '», ' . ($mime ?: 'desconocido') . '): use JPEG, PNG, GIF, WebP o PDF.');
+        }
+        return ['mime' => $mime, 'data' => base64_encode($bytes), 'name' => $name];
     }
 
     /**
@@ -162,13 +297,17 @@ class nfAI
         $def = $catalog[$preset];
         $str = fn ($v, string $fallback = '') => is_string($v) && $v !== '' ? $v : $fallback;
         $jsonMode = in_array($p['json_mode'] ?? null, $def['json_modes'], true) ? $p['json_mode'] : $def['json_mode'];
+        $model = $str($p['model'] ?? null, $def['models'][0] ?? '');
+        $models = is_string($p['models'] ?? null) ? preg_split('/[\s,]+/', $p['models']) : (array) ($p['models'] ?? []);
+        $models = array_values(array_unique(array_filter($models, fn ($m) => is_string($m) && $m !== '' && $m !== $model)));
         return [
             'id' => (string) ($p['id'] ?? ''),
             'name' => $str($p['name'] ?? null, $def['label']),
             'preset' => $preset,
             'type' => $type,
             'base_url' => rtrim($str($p['base_url'] ?? null, $def['base_url']), '/'),
-            'model' => $str($p['model'] ?? null, $def['models'][0] ?? ''),
+            'model' => $model,
+            'models' => $models,
             'api_key' => (string) ($p['api_key'] ?? ''),
             'effort' => is_string($p['effort'] ?? null) && in_array($p['effort'], $def['effort'], true) ? $p['effort'] : '',
             'json_mode' => $jsonMode,
@@ -200,6 +339,14 @@ class nfAI
         }
         if (!preg_match('/^[A-Za-z0-9._:\/@+-]{1,200}$/', (string) $p['model'])) {
             return 'Escriba el modelo (sin espacios).';
+        }
+        foreach ((array) ($p['models'] ?? []) as $model) {
+            if (!is_string($model) || !preg_match('/^[A-Za-z0-9._:\/@+-]{1,200}$/', $model)) {
+                return 'Modelo adicional inválido: sepárelos con comas, sin espacios dentro del nombre.';
+            }
+        }
+        if (count((array) ($p['models'] ?? [])) > 30) {
+            return 'Hasta 30 modelos adicionales por proveedor.';
         }
         $required = self::catalog()[$p['preset']]['key'] ?? 'optional';
         if ($required === 'required' && $p['api_key'] === '') {
@@ -332,30 +479,94 @@ class nfAI
      * Pide al proveedor una respuesta JSON que cumpla $schema (objeto con additionalProperties: false y todos
      * los campos en required, para que sirva también en modo estricto de OpenAI).
      *
-     * @param array<string, mixed> $p Proveedor (provider()).
+     *   nfAI::json('', $sistema, $texto, $schema);                                  // predeterminado
+     *   nfAI::json('openai:gpt-5-mini', $sistema, $texto, $schema, ['effort' => 'high']);
+     *   nfAI::json($p, $sistema, 'Lee la credencial.', $schema, ['files' => [$rutaFoto]]);
+     *
+     * @param array<string, mixed>|string $p Proveedor (provider()) o su selector: '', 'id', 'id:modelo' o 'modelo'.
      * @param string $system Instrucciones.
      * @param string $user Mensaje.
      * @param array<string, mixed> $schema JSON Schema de la respuesta.
-     * @param array{model?: string, effort?: string, max_tokens?: int, name?: string, api_key?: string} $options
-     *        model/effort '' = los del proveedor; api_key = llave en claro en lugar de la guardada (pruebas).
+     * @param array{model?: string, effort?: string, max_tokens?: int, timeout?: int, name?: string, api_key?: string, files?: list<mixed>, images?: list<mixed>} $options
+     *        effort = low|medium|high|xhigh|max, ajustado a lo que admite el proveedor (effortFor()), '' = el del
+     *        proveedor; files/images = adjuntos JPEG/PNG/GIF/WebP o PDF como ruta, data URI o ['data' => bytes,
+     *        'name' => ...] (file()); model = cualquier modelo sin revisar la lista (mejor el selector 'id:modelo');
+     *        api_key = llave en claro en lugar de la guardada (pruebas).
      * @return array{data: array<string, mixed>, usage: array{input: int, output: int, cache: int}, model: string}
      * @throws RuntimeException Con un mensaje para el usuario si falla la llamada o la respuesta.
      */
-    public static function json(array $p, string $system, string $user, array $schema, array $options = []): array
+    public static function json(array|string $p, string $system, string $user, array $schema, array $options = []): array
     {
-        $p['model'] = !empty($options['model']) ? (string) $options['model'] : $p['model'];
-        $p['effort'] = !empty($options['effort']) ? (string) $options['effort'] : $p['effort'];
-        $p['max_tokens'] = (int) ($options['max_tokens'] ?? $p['max_tokens']);
+        return self::call($p, $system, $user, $schema, $options);
+    }
+
+    /**
+     * Pide al proveedor una respuesta en texto libre (resúmenes, redacción, descripción de una imagen). Mismo
+     * selector y opciones que json(), salvo name.
+     *
+     *   $r = nfAI::text('', 'Responde en una línea.', 'Describe la foto.', ['files' => [$ruta], 'effort' => 'low']);
+     *   $r['text'];
+     *
+     * @param array<string, mixed>|string $p Proveedor o selector.
+     * @param string $system Instrucciones.
+     * @param string $user Mensaje.
+     * @param array{model?: string, effort?: string, max_tokens?: int, timeout?: int, api_key?: string, files?: list<mixed>, images?: list<mixed>} $options
+     * @return array{text: string, usage: array{input: int, output: int, cache: int}, model: string}
+     * @throws RuntimeException
+     */
+    public static function text(array|string $p, string $system, string $user, array $options = []): array
+    {
+        return self::call($p, $system, $user, null, $options);
+    }
+
+    /**
+     * Aplica al proveedor las opciones de una llamada: modelo, esfuerzo ajustado, max_tokens y timeout.
+     *
+     * @param array<string, mixed> $p Proveedor normalizado.
+     * @param array<string, mixed> $options
+     * @return array<string, mixed>
+     * @throws RuntimeException Con un esfuerzo desconocido.
+     */
+    public static function withOptions(array $p, array $options): array
+    {
+        if (!empty($options['model'])) {
+            $p['model'] = (string) $options['model'];
+        }
+        $p['effort'] = self::effortFor($p, !empty($options['effort']) ? (string) $options['effort'] : (string) $p['effort']);
+        if (isset($options['max_tokens'])) {
+            $p['max_tokens'] = max(1, (int) $options['max_tokens']);
+        }
+        if (isset($options['timeout'])) {
+            $p['timeout'] = max(5, min(600, (int) $options['timeout']));
+        }
+        return $p;
+    }
+
+    /**
+     * Llamada común de json() (con $schema) y text() (sin él).
+     *
+     * @param array<string, mixed>|string $p
+     * @param string $system
+     * @param string $user
+     * @param array<string, mixed>|null $schema
+     * @param array<string, mixed> $options
+     * @return array<string, mixed>
+     * @throws RuntimeException
+     */
+    private static function call(array|string $p, string $system, string $user, ?array $schema, array $options): array
+    {
+        $p = self::withOptions(is_string($p) ? self::provider($p) : $p, $options);
+        $files = array_map([self::class, 'file'], array_merge(array_values((array) ($options['files'] ?? [])), array_values((array) ($options['images'] ?? []))));
         $key = isset($options['api_key']) ? (string) $options['api_key'] : self::apiKey($p);
         if ($key === '' && (self::catalog()[$p['preset']]['key'] ?? '') === 'required') {
             throw new RuntimeException('Falta la llave de la API del proveedor «' . $p['name'] . '» (Admin → IA).');
         }
         if ($p['type'] === 'anthropic') {
-            return self::anthropic($p, $key, $system, $user, $schema);
+            return self::anthropic($p, $key, $system, $user, $schema, $files);
         }
-        $req = self::buildRequest($p, $key, $system, $user, $schema, (string) ($options['name'] ?? 'respuesta'));
+        $req = self::buildRequest($p, $key, $system, $user, $schema, (string) ($options['name'] ?? 'respuesta'), $files);
         [$status, $body] = self::http($req['url'], $req['headers'], $req['body'], (int) $p['timeout']);
-        return self::parseResponse($p['type'], $status, $body);
+        return self::parseResponse($p['type'], $status, $body, $schema !== null);
     }
 
     /**
@@ -365,13 +576,14 @@ class nfAI
      * @param string $key Llave en claro ('' = sin autenticación).
      * @param string $system
      * @param string $user
-     * @param array<string, mixed> $schema
+     * @param array<string, mixed>|null $schema null = respuesta en texto libre.
      * @param string $name Nombre del esquema (OpenAI lo exige).
+     * @param list<array{mime: string, data: string, name: string}> $files Adjuntos ya normalizados (file()).
      * @return array{url: string, headers: list<string>, body: array<string, mixed>}
      */
-    public static function buildRequest(array $p, string $key, string $system, string $user, array $schema, string $name = 'respuesta'): array
+    public static function buildRequest(array $p, string $key, string $system, string $user, ?array $schema, string $name = 'respuesta', array $files = []): array
     {
-        if ($p['json_mode'] !== 'schema') {
+        if ($schema !== null && $p['json_mode'] !== 'schema') {
             $system .= "\n\nResponda únicamente con un objeto JSON (sin texto antes ni después, sin bloques de código) que cumpla este JSON Schema:\n"
                 . json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
@@ -381,18 +593,23 @@ class nfAI
                 $headers[] = 'x-goog-api-key: ' . $key;
             }
             $config = ['maxOutputTokens' => (int) $p['max_tokens']];
-            if ($p['json_mode'] !== 'prompt') {
+            if ($schema !== null && $p['json_mode'] !== 'prompt') {
                 $config['responseMimeType'] = 'application/json';
             }
-            if ($p['json_mode'] === 'schema') {
+            if ($schema !== null && $p['json_mode'] === 'schema') {
                 $config['responseJsonSchema'] = $schema;
             }
+            $parts = [];
+            foreach ($files as $f) {
+                $parts[] = ['inlineData' => ['mimeType' => $f['mime'], 'data' => $f['data']]];
+            }
+            $parts[] = ['text' => $user];
             return [
                 'url' => $p['base_url'] . '/models/' . rawurlencode((string) $p['model']) . ':generateContent',
                 'headers' => $headers,
                 'body' => [
                     'systemInstruction' => ['parts' => [['text' => $system]]],
-                    'contents' => [['role' => 'user', 'parts' => [['text' => $user]]]],
+                    'contents' => [['role' => 'user', 'parts' => $parts]],
                     'generationConfig' => $config,
                 ],
             ];
@@ -400,13 +617,27 @@ class nfAI
         if ($key !== '') {
             $headers[] = 'Authorization: Bearer ' . $key;
         }
+        // Con adjuntos el mensaje va en partes (en los compatibles locales, con un modelo con visión).
+        $content = $user;
+        if ($files !== []) {
+            $content = [];
+            foreach ($files as $f) {
+                $uri = 'data:' . $f['mime'] . ';base64,' . $f['data'];
+                $content[] = $f['mime'] === 'application/pdf'
+                    ? ['type' => 'file', 'file' => ['filename' => $f['name'], 'file_data' => $uri]]
+                    : ['type' => 'image_url', 'image_url' => ['url' => $uri]];
+            }
+            $content[] = ['type' => 'text', 'text' => $user];
+        }
         $body = [
             'model' => (string) $p['model'],
-            'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]],
+            'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $content]],
         ];
         // OpenAI usa max_completion_tokens (los modelos de razonamiento rechazan max_tokens); los compatibles, max_tokens.
         $body[$p['type'] === 'openai' ? 'max_completion_tokens' : 'max_tokens'] = (int) $p['max_tokens'];
-        if ($p['json_mode'] === 'schema') {
+        if ($schema === null) {
+            // Texto libre: sin response_format.
+        } elseif ($p['json_mode'] === 'schema') {
             $body['response_format'] = ['type' => 'json_schema', 'json_schema' => [
                 'name' => preg_replace('/[^A-Za-z0-9_-]/', '_', $name) ?: 'respuesta', 'strict' => true, 'schema' => $schema,
             ]];
@@ -425,10 +656,34 @@ class nfAI
      * @param string $type openai|openai_compatible|gemini
      * @param int $status Estado HTTP.
      * @param string $body Cuerpo.
-     * @return array{data: array<string, mixed>, usage: array{input: int, output: int, cache: int}, model: string}
+     * @param bool $json true = 'data' con el JSON decodificado (json()); false = 'text' (text()).
+     * @return array<string, mixed> {data|text, usage: {input, output, cache}, model}
      * @throws RuntimeException
      */
-    public static function parseResponse(string $type, int $status, string $body): array
+    public static function parseResponse(string $type, int $status, string $body, bool $json = true): array
+    {
+        $result = self::parseRaw($type, $status, $body);
+        $text = $result['text'];
+        unset($result['text']);
+        if ($json) {
+            return ['data' => self::extractJson($text)] + $result;
+        }
+        if (trim($text) === '') {
+            throw new RuntimeException('La IA devolvió una respuesta vacía.');
+        }
+        return ['text' => $text] + $result;
+    }
+
+    /**
+     * Texto, uso y modelo de una respuesta HTTP de OpenAI/compatibles o Gemini.
+     *
+     * @param string $type
+     * @param int $status
+     * @param string $body
+     * @return array{text: string, usage: array{input: int, output: int, cache: int}, model: string}
+     * @throws RuntimeException
+     */
+    private static function parseRaw(string $type, int $status, string $body): array
     {
         $json = json_decode($body, true);
         if ($status >= 400 || !is_array($json)) {
@@ -467,7 +722,7 @@ class nfAI
                 'output' => (int) ($u['candidatesTokenCount'] ?? 0) + (int) ($u['thoughtsTokenCount'] ?? 0),
                 'cache' => (int) ($u['cachedContentTokenCount'] ?? 0),
             ];
-            return ['data' => self::extractJson($text), 'usage' => $usage, 'model' => (string) ($json['modelVersion'] ?? '')];
+            return ['text' => $text, 'usage' => $usage, 'model' => (string) ($json['modelVersion'] ?? '')];
         }
         $choice = $json['choices'][0] ?? [];
         $message = (array) ($choice['message'] ?? []);
@@ -487,7 +742,7 @@ class nfAI
             'output' => (int) ($u['completion_tokens'] ?? 0),
             'cache' => (int) ($u['prompt_tokens_details']['cached_tokens'] ?? 0),
         ];
-        return ['data' => self::extractJson((string) ($message['content'] ?? '')), 'usage' => $usage, 'model' => (string) ($json['model'] ?? '')];
+        return ['text' => (string) ($message['content'] ?? ''), 'usage' => $usage, 'model' => (string) ($json['model'] ?? '')];
     }
 
     /**
@@ -553,22 +808,46 @@ class nfAI
     }
 
     /**
-     * Llamada con el SDK oficial de Anthropic: salida estructurada (output_config.format), effort, caché del
-     * prompt de sistema y respaldo del servidor si el modelo declina.
+     * Contenido del mensaje del usuario para Anthropic: adjuntos (image/document en base64) y luego el texto.
+     *
+     * @param string $user
+     * @param list<array{mime: string, data: string, name: string}> $files
+     * @return string|list<array<string, mixed>>
+     */
+    public static function anthropicContent(string $user, array $files): string|array
+    {
+        if ($files === []) {
+            return $user;
+        }
+        $content = [];
+        foreach ($files as $f) {
+            $source = ['type' => 'base64', 'mediaType' => $f['mime'], 'data' => $f['data']];
+            $content[] = $f['mime'] === 'application/pdf'
+                ? ['type' => 'document', 'source' => $source, 'title' => $f['name']]
+                : ['type' => 'image', 'source' => $source];
+        }
+        $content[] = ['type' => 'text', 'text' => $user];
+        return $content;
+    }
+
+    /**
+     * Llamada con el SDK oficial de Anthropic: salida estructurada (output_config.format) si hay esquema,
+     * effort, adjuntos, caché del prompt de sistema y respaldo del servidor si el modelo declina.
      *
      * @param array<string, mixed> $p
      * @param string $key
      * @param string $system
      * @param string $user
-     * @param array<string, mixed> $schema
-     * @return array{data: array<string, mixed>, usage: array{input: int, output: int, cache: int}, model: string}
+     * @param array<string, mixed>|null $schema null = texto libre.
+     * @param list<array{mime: string, data: string, name: string}> $files
+     * @return array<string, mixed> {data|text, usage, model}
      * @throws RuntimeException
      */
-    private static function anthropic(array $p, string $key, string $system, string $user, array $schema): array
+    private static function anthropic(array $p, string $key, string $system, string $user, ?array $schema, array $files = []): array
     {
         $baseUrl = $p['base_url'] !== '' && $p['base_url'] !== self::catalog()['anthropic']['base_url'] ? $p['base_url'] : null;
         $client = new AnthropicClient(apiKey: $key, baseUrl: $baseUrl, requestOptions: ['timeout' => (int) $p['timeout']]);
-        $outputConfig = ['format' => ['type' => 'json_schema', 'schema' => $schema]];
+        $outputConfig = $schema !== null ? ['format' => ['type' => 'json_schema', 'schema' => $schema]] : [];
         if ($p['effort'] !== '') {
             $outputConfig['effort'] = $p['effort'];
         }
@@ -577,8 +856,8 @@ class nfAI
                 model: (string) $p['model'],
                 maxTokens: (int) $p['max_tokens'],
                 system: [['type' => 'text', 'text' => $system, 'cacheControl' => ['type' => 'ephemeral']]],
-                messages: [['role' => 'user', 'content' => $user]],
-                outputConfig: $outputConfig,
+                messages: [['role' => 'user', 'content' => self::anthropicContent($user, $files)]],
+                outputConfig: $outputConfig ?: null,
                 // Si el modelo declina por políticas, el servidor reintenta con su modelo de respaldo.
                 fallbacks: 'default',
                 betas: ['server-side-fallback-2026-07-01'],
@@ -602,20 +881,24 @@ class nfAI
         if ($message->stopReason !== 'end_turn') {
             throw new RuntimeException('La IA no terminó la respuesta (' . $message->stopReason . ').');
         }
+        $text = '';
         foreach ($message->content as $block) {
             if ($block->type === 'text') {
-                return [
-                    'data' => self::extractJson($block->text),
-                    'usage' => [
-                        'input' => (int) $message->usage->inputTokens,
-                        'output' => (int) $message->usage->outputTokens,
-                        'cache' => (int) $message->usage->cacheReadInputTokens,
-                    ],
-                    'model' => (string) $message->model,
-                ];
+                $text .= $block->text;
             }
         }
-        throw new RuntimeException('La IA devolvió una respuesta vacía.');
+        if (trim($text) === '') {
+            throw new RuntimeException('La IA devolvió una respuesta vacía.');
+        }
+        return [
+            $schema !== null ? 'data' : 'text' => $schema !== null ? self::extractJson($text) : $text,
+            'usage' => [
+                'input' => (int) $message->usage->inputTokens,
+                'output' => (int) $message->usage->outputTokens,
+                'cache' => (int) $message->usage->cacheReadInputTokens,
+            ],
+            'model' => (string) $message->model,
+        ];
     }
 
     /**

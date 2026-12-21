@@ -72,4 +72,4 @@ La documentación de /docs/ es ejecutable: cada página muestra el resultado jun
 - [Antivirus](/docs/clamav.php): ClamAV: analizar archivos con clamd por TCP; configuración y prueba en Admin → Antivirus.
 - [Caché](/docs/cache.php): nfCacheRemember() en el servidor y serveFile()/testcache() en el navegador.
 - [Idiomas](/docs/i18n.php): Detección de idioma, $nframework->language y cómo agregar textos.
-- [Proveedores de IA](/docs/ai.php): nfAI: Anthropic, OpenAI, Gemini o modelos locales configurados en Admin → IA; respuestas JSON con esquema.
+- [Proveedores de IA](/docs/ai.php): nfAI: Anthropic, OpenAI, Gemini o modelos locales configurados en Admin → IA; respuestas JSON con esquema o texto, modelo por llamada, esfuerzo de razonamiento e imágenes/PDF adjuntos.

@@ -237,7 +237,7 @@ $t->Ajax([   // paginado/búsqueda/orden en MongoDB vía /nframework/datatable.p
 ```
 
 `TablefIA` (`docs/tablefia.php`): el usuario pregunta en lenguaje natural y la IA genera el pipeline (proveedor de
-Admin → IA o `'provider' => 'id'`; sin proveedores, `anthropic_api_key`). Declare `collections` (con `match` obligatorio y `hidden`) y `relations` (únicos `$lookup`
+Admin → IA o `'provider' => 'id'` / `'id:modelo'`, `'effort'`; sin proveedores, `anthropic_api_key`). Declare `collections` (con `match` obligatorio y `hidden`) y `relations` (únicos `$lookup`
 permitidos); el servidor valida el pipeline y guarda cada consulta en `nftablesfia` por `uso` para reutilizarla.
 La IA recibe los campos inferidos de una muestra con valores categóricos y rangos (`stats`, activo; apáguelo si
 esos valores son sensibles), el significado de `notes`, ejemplos de texto libre solo con `values => true`, y
@@ -353,9 +353,25 @@ Dentro de rutas está además `$twig` (plantillas de `nframework/templates`). **
   activa con `nfPush::button()` (menú del usuario, `/account/notifications`); llaves VAPID automáticas. En iOS solo con
   el sitio agregado a la pantalla de inicio. Admin → Notificaciones (`/admin/push/`) envía por usuario, grupo,
   dispositivo o con un filtro de IA (`TablefIA` sobre `users`). Ver `docs/push.php`.
-- **IA**: `nfAI::json(nfAI::provider(), $sistema, $mensaje, $jsonSchema)` → `['data', 'usage', 'model']` con el proveedor
-  de Admin → IA (Anthropic por SDK; OpenAI, Gemini y compatibles —Ollama, LM Studio, vLLM, OpenRouter...— por HTTP).
-  Las llaves se guardan cifradas con `ai_key` de `config.php` o como `env:VAR`. Valide `data`. Ver `docs/ai.php`.
+- **IA**: `nfAI::json($selector, $sistema, $mensaje, $jsonSchema, $opciones)` → `['data', 'usage', 'model']` y
+  `nfAI::text($selector, $sistema, $mensaje, $opciones)` → `['text', 'usage', 'model']` con los proveedores de Admin → IA
+  (Anthropic por SDK; OpenAI, Gemini y compatibles —Ollama, LM Studio, vLLM, OpenRouter...— por HTTP). Selector: `''`
+  (predeterminado), `'id'`, `'id:modelo'` o `'modelo'` —solo modelos configurados en el proveedor— o el arreglo de
+  `nfAI::provider()`. Opciones: `effort` (`low`…`max`, se ajusta a lo que admite el proveedor), `files` (imágenes
+  JPEG/PNG/GIF/WebP o PDF: ruta fija, data URI o `['data' => bytes, 'name']`), `max_tokens`, `timeout`.
+  Las llaves se guardan cifradas con `ai_key` de `config.php` o como `env:VAR`. Ver `docs/ai.php` (ejemplos: ticket
+  por foto vía AJAX, factura PDF, modelo barato y escalado, resumen en un `Job`, modelo local con visión).
+
+  ```php
+  $r = nfAI::json('anthropic:claude-haiku-5-5', 'Extrae los datos del ticket.', 'Lee la imagen.', $schema,
+      ['files' => [$dir . basename($archivo)], 'effort' => 'low']);          // $r['data'], $r['usage'], $r['model']
+  $t = nfAI::text('', 'Responde en dos líneas.', 'Resume: ' . $nota);       // $t['text']
+  ```
+
+  Reglas: valide `data` (el modelo puede equivocarse aunque cumpla el esquema) y escape `text` al mostrarlo; atrape
+  `RuntimeException` (su mensaje es apto para el usuario); rutas de adjuntos solo de una carpeta fija (`basename()`);
+  limite llamadas por usuario con `nflogAttempt()`; llamadas largas o en lote, en una cola (`Job`); no escriba
+  nombres de modelo que el administrador no configuró (use `'id:modelo'` o un proveedor dedicado a la tarea).
 - **Menús y páginas del CMS**: `nfMetroMenu('_nav')`, `nfPage('_header')`, `renderEmbeddedFunctions($html)`.
 - **Tema**: `include.php` carga `/nframework/css/nframework.css` (`csss['090']`, antes del CSS del sitio) que redefine
   las variables de Metro 5 con tokens `--nf-*` (`--nf-accent`, `--nf-surface`, `--nf-line`, `--nf-radius*`, `--nf-shadow*`;

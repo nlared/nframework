@@ -41,6 +41,7 @@ function aiFromPost(array $data, ?array $previous): array
 		'type' => $catalog[$preset]['type'],
 		'base_url' => $str('base_url'),
 		'model' => $str('model'),
+		'models' => $str('models'),
 		'api_key' => !empty($data['clear_key']) ? '' : (string) ($previous['api_key'] ?? ''),
 		'effort' => $str('effort'),
 		'json_mode' => $str('json_mode'),
@@ -200,6 +201,7 @@ window.aiEdit = function (id) {
 	$('#aiform')[0].reset();
 	$('#aiform [name=original]').val(p.id);
 	$.each(['preset', 'id', 'name', 'base_url', 'model', 'max_tokens', 'timeout'], function (i, k) { aiField(k).val(p[k]); });
+	aiField('models').val((p.models || []).join(', '));
 	aiPreset(p.preset, true);
 	aiField('effort').val(p.effort);
 	aiField('json_mode').val(p.json_mode);
@@ -227,7 +229,7 @@ JS, 'general');
 <div class="container">
 	<div class="bo">
 		<h1 class="text-weight-10 text-center gradient gr-text-blue">Proveedores de IA</h1>
-		<p class="text-center fg-gray">Modelos que usa el sitio para las consultas en lenguaje natural (<code>TablefIA</code>) y para <code>nfAI::json()</code>. El predeterminado se usa cuando el componente no indica <code>'provider'</code>.</p>
+		<p class="text-center fg-gray">Modelos que usa el sitio para las consultas en lenguaje natural (<code>TablefIA</code>) y para <code>nfAI::json()</code> / <code>nfAI::text()</code>. El predeterminado se usa cuando el componente no indica <code>'provider'</code>.</p>
 	</div>
 
 	<?php if (!$hasSecret): ?>
@@ -250,7 +252,7 @@ JS, 'general');
 						<td><?= $e($p['name']) ?><?= $p['default'] ? ' <span class="tag success">Predeterminado</span>' : '' ?></td>
 						<td><code><?= $e($p['id']) ?></code></td>
 						<td><?= $e($catalog[$p['preset']]['label'] ?? $p['type']) ?><br><small class="fg-gray"><?= $e($p['base_url']) ?></small></td>
-						<td><code><?= $e($p['model']) ?></code><?= $p['effort'] ? ' <small>(' . $e($p['effort']) . ')</small>' : '' ?></td>
+						<td><code><?= $e($p['model']) ?></code><?= $p['effort'] ? ' <small>(' . $e($p['effort']) . ')</small>' : '' ?><?php if ($p['models']): ?><br><small class="fg-gray">También: <?= $e(implode(', ', $p['models'])) ?></small><?php endif; ?></td>
 						<td><code><?= $p['legacy'] ? 'config.php' : $e(nfAI::maskKey((string) $p['api_key']) ?: '—') ?></code></td>
 						<td class="text-nowrap">
 							<?php if ($p['legacy']): ?>
@@ -293,12 +295,16 @@ JS, 'general');
 				<div class="cell-md-4"><label>Configuración</label>
 					<select name="data[preset]"><?php foreach ($catalog as $key => $c): ?><option value="<?= $e($key) ?>"><?= $e($c['label']) ?></option><?php endforeach; ?></select></div>
 				<div class="cell-md-3"><label>Identificador</label><input type="text" name="data[id]" maxlength="32" pattern="[a-z0-9][a-z0-9_\-]{0,31}" required data-nf-noautofill>
-					<small class="fg-gray">Lo usa <code>'provider' =&gt; '…'</code> en TablefIA.</small></div>
+					<small class="fg-gray">En código: <code>nfAI::provider('id')</code> o <code>'id:modelo'</code>; en TablefIA <code>'provider' =&gt; '…'</code>.</small></div>
 				<div class="cell-md-5"><label>Nombre</label><input type="text" name="data[name]" maxlength="80" data-nf-noautofill></div>
 			</div>
 			<div class="row">
 				<div class="cell-md-7"><label>URL base de la API</label><input type="url" name="data[base_url]" maxlength="300" data-nf-noautofill></div>
-				<div class="cell-md-5"><label>Modelo</label><input type="text" name="data[model]" list="ai-models" maxlength="200" required data-nf-noautofill><datalist id="ai-models"></datalist></div>
+				<div class="cell-md-5"><label>Modelo principal</label><input type="text" name="data[model]" list="ai-models" maxlength="200" required data-nf-noautofill><datalist id="ai-models"></datalist></div>
+			</div>
+			<div class="row">
+				<div class="cell"><label>Otros modelos permitidos</label><input type="text" name="data[models]" maxlength="2000" data-nf-noautofill placeholder="separados por comas">
+					<small class="fg-gray">El código los elige con <code>'id:modelo'</code> (p. ej. uno rápido y barato para tareas simples); el principal se usa cuando no indica modelo.</small></div>
 			</div>
 			<div class="row">
 				<div class="cell-md-7"><label>Llave de la API <span id="ai-key-required" class="fg-gray"></span></label>
