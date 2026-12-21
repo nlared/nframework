@@ -19,7 +19,7 @@ entradas.
 
 Ver `docs/upgrades.php`.
 
-# Sin publicar
+# 2026.7
 
 ## 2026-12-20 — IA: modelo por llamada, esfuerzo de razonamiento, imágenes/PDF y texto libre
 
