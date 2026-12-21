@@ -251,7 +251,10 @@ class NfAITest extends TestCase
         $this->assertSame('high', \nfAI::effortFor($openai, 'xhigh'));
         $this->assertSame('low', \nfAI::effortFor($openai, 'low'));
         $this->assertSame('', \nfAI::effortFor($this->provider('gemini'), 'high'), 'sin esfuerzo en el catálogo');
-        $this->assertSame('', \nfAI::effortFor($this->provider('ollama'), 'low'));
+        $this->assertSame('low', \nfAI::effortFor($openai, 'none'), 'sin nivel menor: el menor del proveedor');
+        $this->assertSame('none', \nfAI::effortFor($this->provider('ollama'), 'none'), 'compatibles: tal cual');
+        $this->assertSame('low', \nfAI::effortFor($this->provider('ollama'), 'low'));
+        $this->assertSame('none', \nfAI::buildRequest(\nfAI::withOptions($this->provider('ollama'), ['effort' => 'none']), '', 'S', 'U', self::SCHEMA)['body']['reasoning_effort']);
 
         $p = \nfAI::withOptions($openai, ['effort' => 'max', 'model' => 'otro', 'max_tokens' => 500, 'timeout' => 9999]);
         $this->assertSame(['high', 'otro', 500, 600], [$p['effort'], $p['model'], $p['max_tokens'], $p['timeout']]);

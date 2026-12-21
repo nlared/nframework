@@ -79,7 +79,7 @@ $p = nfAI::provider('openai:gpt-5-mini');   // también sirve para revisar antes
 PHP) ?>
 
 	<h3>Esfuerzo de razonamiento</h3>
-	<p><code>'effort' =&gt; 'low'|'medium'|'high'|'xhigh'|'max'</code> sustituye en esa llamada el esfuerzo configurado en el proveedor. Si el proveedor no admite el nivel, se usa el mayor de los suyos que no lo pase (OpenAI: <code>max</code> → <code>high</code>); en proveedores sin control de esfuerzo (Gemini, compatibles) se ignora. Un nivel desconocido lanza excepción. Menos esfuerzo responde más rápido y gasta menos tokens; más esfuerzo conviene en extracción difícil o razonamiento de varios pasos.</p>
+	<p><code>'effort' =&gt; 'none'|'minimal'|'low'|'medium'|'high'|'xhigh'|'max'</code> sustituye en esa llamada el esfuerzo configurado en el proveedor. En Anthropic y OpenAI, si el proveedor no admite el nivel, se usa el mayor de los suyos que no lo pase (OpenAI: <code>max</code> → <code>high</code>; <code>none</code> → <code>low</code>). En los compatibles con OpenAI (Ollama, vLLM, OpenRouter...) se envía tal cual en <code>reasoning_effort</code>, porque cada servidor admite el suyo: en Ollama <code>'none'</code> apaga el razonamiento de modelos como qwen3, mucho más rápido en CPU. En Gemini se ignora. Un nivel desconocido lanza excepción (salvo en compatibles). Menos esfuerzo responde más rápido y gasta menos tokens; más esfuerzo conviene en extracción difícil o razonamiento de varios pasos.</p>
 	<table class="table compact striped">
 		<thead><tr><th>Configuración</th><th>Niveles</th></tr></thead>
 		<tbody>

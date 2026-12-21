@@ -297,7 +297,7 @@ $t = nfAI::text('', 'Answer in two lines.', 'Summarize: ' . $note);
 echo htmlspecialchars($t['text']);
 ```
 
-`effort` (`low`…`max`) is adjusted to what each provider supports; `files` accepts JPEG, PNG, GIF, WebP and PDF
+`effort` (`none`, `minimal`, `low`…`max`) is adjusted to what Anthropic/OpenAI support and passed as-is to OpenAI-compatible servers (`'none'` turns reasoning off in Ollama); `files` accepts JPEG, PNG, GIF, WebP and PDF
 (path, data URI or `['data' => $bytes, 'name' => ...]`). Errors throw `RuntimeException` with a user-facing
 message. See `docs/ai.php`.
 

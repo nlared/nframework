@@ -49,8 +49,9 @@ class nfAI
     public const TYPES = ['anthropic', 'openai', 'gemini', 'openai_compatible'];
     /** Cómo se pide el JSON: esquema estricto, objeto JSON libre o solo instrucciones en el prompt. */
     public const JSON_MODES = ['schema', 'object', 'prompt'];
-    /** Niveles de esfuerzo de razonamiento, de menor a mayor (cada proveedor admite un subconjunto). */
-    public const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+    /** Niveles de esfuerzo de razonamiento, de menor a mayor (cada proveedor admite un subconjunto). 'none' apaga el
+     *  razonamiento en los servidores compatibles que lo permiten (Ollama con qwen3, por ejemplo). */
+    public const EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
     /** Tipos de archivo que se pueden adjuntar ('files'/'images' de json() y text()). */
     public const FILE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
     /** Tamaño máximo de un adjunto (bytes); el proveedor puede tener un límite menor. */
@@ -210,12 +211,13 @@ class nfAI
     }
 
     /**
-     * Esfuerzo de razonamiento que admite el proveedor para el nivel pedido: el mismo si lo admite; si no,
-     * el mayor de sus niveles que no pase del pedido (o el menor que tenga). '' si el proveedor no maneja
-     * esfuerzo o no se pidió. Así el código puede pedir 'max' o 'xhigh' aunque el sitio cambie de proveedor.
+     * Esfuerzo de razonamiento que se envía al proveedor para el nivel pedido. Anthropic y OpenAI: el mismo si
+     * lo admiten; si no, el mayor de sus niveles que no pase del pedido (o el menor que tengan), así el código
+     * puede pedir 'max' o 'none' aunque el sitio cambie de proveedor. Compatibles con OpenAI (Ollama, vLLM,
+     * OpenRouter...): el valor tal cual en reasoning_effort, porque cada servidor admite el suyo. Gemini: ''.
      *
      * @param array<string, mixed> $p Proveedor normalizado.
-     * @param string $effort low|medium|high|xhigh|max o ''.
+     * @param string $effort none|minimal|low|medium|high|xhigh|max o '' (en compatibles, cualquier palabra).
      * @return string
      * @throws RuntimeException Si $effort no es un nivel conocido.
      */
@@ -223,6 +225,9 @@ class nfAI
     {
         if ($effort === '') {
             return '';
+        }
+        if (($p['type'] ?? '') === 'openai_compatible' && preg_match('/^[a-z_]{1,20}$/', $effort)) {
+            return $effort;
         }
         $wanted = array_search($effort, self::EFFORTS, true);
         if ($wanted === false) {

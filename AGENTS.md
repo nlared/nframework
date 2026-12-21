@@ -357,7 +357,7 @@ Dentro de rutas está además `$twig` (plantillas de `nframework/templates`). **
   `nfAI::text($selector, $sistema, $mensaje, $opciones)` → `['text', 'usage', 'model']` con los proveedores de Admin → IA
   (Anthropic por SDK; OpenAI, Gemini y compatibles —Ollama, LM Studio, vLLM, OpenRouter...— por HTTP). Selector: `''`
   (predeterminado), `'id'`, `'id:modelo'` o `'modelo'` —solo modelos configurados en el proveedor— o el arreglo de
-  `nfAI::provider()`. Opciones: `effort` (`low`…`max`, se ajusta a lo que admite el proveedor), `files` (imágenes
+  `nfAI::provider()`. Opciones: `effort` (`none`, `minimal`, `low`…`max`; en Anthropic/OpenAI se ajusta a lo que admiten, en compatibles se envía tal cual), `files` (imágenes
   JPEG/PNG/GIF/WebP o PDF: ruta fija, data URI o `['data' => bytes, 'name']`), `max_tokens`, `timeout`.
   Las llaves se guardan cifradas con `ai_key` de `config.php` o como `env:VAR`. Ver `docs/ai.php` (ejemplos: ticket
   por foto vía AJAX, factura PDF, modelo barato y escalado, resumen en un `Job`, modelo local con visión).

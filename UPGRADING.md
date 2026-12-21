@@ -19,6 +19,16 @@ entradas.
 
 Ver `docs/upgrades.php`.
 
+# 2026.8
+
+## 2026-12-20 — IA: el esfuerzo vuelve a enviarse tal cual a los servidores compatibles
+
+- **Corrige 2026.7:** con un proveedor compatible con OpenAI (Ollama, LM Studio, vLLM, OpenRouter...) el `effort` de
+  la llamada se ignoraba, y `'none'` (apaga el razonamiento de qwen3 en Ollama) lanzaba «Esfuerzo de razonamiento
+  desconocido», así que esas llamadas fallaban. Ahora en compatibles se envía tal cual en `reasoning_effort`, como
+  antes de 2026.7. `none` y `minimal` son niveles conocidos: en Anthropic y OpenAI se convierten en el menor que
+  admiten (`low`). Afecta a sitios con `'effort' => 'none'` u otro valor propio; no hay que cambiar su código.
+
 # 2026.7
 
 ## 2026-12-20 — IA: modelo por llamada, esfuerzo de razonamiento, imágenes/PDF y texto libre
@@ -28,7 +38,7 @@ Ver `docs/upgrades.php`.
   modelo principal o uno de esa lista. TablefIA lo acepta en `'provider'`. Nueva `nfAI::text()` para respuestas en
   texto libre y opciones `files`/`images` (JPEG, PNG, GIF, WebP o PDF) y `timeout` en las dos.
 - **Cambio de comportamiento:** el `effort` de la llamada (o de TablefIA) se ajusta a lo que admite el proveedor
-  (`max` en OpenAI → `high`; en Gemini y compatibles se ignora) en lugar de enviarse tal cual, y un nivel
+  (`max` en OpenAI → `high`; en Gemini se ignora; en compatibles, ver 2026.8) en lugar de enviarse tal cual, y un nivel
   desconocido lanza `RuntimeException` antes de llamar a la IA. Busque en el sitio: `grep -rn "'effort'" --include=*.php .`
 - `nfAI::buildRequest()` y `nfAI::parseResponse()` tienen parámetros opcionales nuevos (adjuntos, modo texto); las
   llamadas existentes no cambian.
