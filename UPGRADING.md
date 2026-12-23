@@ -19,7 +19,7 @@ entradas.
 
 Ver `docs/upgrades.php`.
 
-# Sin publicar
+# 2026.9
 
 ## 2026-12-23 — «Formulario caducado» con el navegador en es-MX, y errores en el login
 
