@@ -497,6 +497,13 @@ class Efirma
         return <<<'JS'
 var nfEfirma = {};
 function nfEfirmaTipo(subject) { return /\/OU=/.test(subject || '') ? 'csd' : 'fiel'; }
+/** Vigencia legible (DD/MM/AAAA) de AAAA-MM-DD o del notAfter de jsrsasign (AAMMDDhhmmssZ / AAAAMMDDhhmmssZ). */
+function nfEfirmaFecha(v) {
+    var m = /^(\d{2})(\d{2})(\d{2})\d{6}Z$/.exec(v || '') || /^\d{2}(\d{2})(\d{2})(\d{2})\d{6}Z$/.exec(v || '');
+    if (m) { return m[3] + '/' + m[2] + '/20' + m[1]; }
+    m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || '');
+    return m ? m[3] + '/' + m[2] + '/' + m[1] : (v || '');
+}
 function nfEfirmaLlaves() { return Metro.storage.getItem('llaves', {}) || {}; }
 function nfEfirmaB64(file) {
     return new Promise(function (ok, fail) {
@@ -542,7 +549,7 @@ function nfEfirmaInit(conf, onSelect) {
                 if ((conf.tipo !== 'any' && conf.tipo !== tipo) || (conf.rfc && conf.rfc !== rfc)) { return; }
                 items['client:' + nocert] = {value: 'client:' + nocert, source: 'client', nocert: nocert, rfc: rfc,
                     nombre: l.nombre || ((/\/O=([^/]+)/.exec(l.subject || '') || [])[1] || ''), sucursal: l.sucursal || '',
-                    tipo: tipo, vence: l.vence || l.notAfter || ''};
+                    tipo: tipo, vence: nfEfirmaFecha(l.vence || l.notAfter)};
             });
             render();
         } else {
