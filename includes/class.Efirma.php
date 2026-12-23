@@ -545,7 +545,8 @@ function nfEfirmaInit(conf, onSelect) {
             var llaves = nfEfirmaLlaves();
             Object.keys(llaves).forEach(function (nocert) {
                 var l = llaves[nocert], tipo = l.tipo || nfEfirmaTipo(l.subject);
-                var rfc = l.rfc || ((/uniqueIdentifier=([A-Z&Ñ0-9]+)/.exec(l.subject || '') || [])[1] || '');
+                // sat/llaves.php no guarda rfc: se lee del subject (x500UniqueIdentifier o uniqueIdentifier).
+                var rfc = l.rfc || ((/uniqueIdentifier=\s*([A-Z&Ñ0-9]+)/i.exec(l.subject || '') || [])[1] || '').toUpperCase();
                 if ((conf.tipo !== 'any' && conf.tipo !== tipo) || (conf.rfc && conf.rfc !== rfc)) { return; }
                 items['client:' + nocert] = {value: 'client:' + nocert, source: 'client', nocert: nocert, rfc: rfc,
                     nombre: l.nombre || ((/\/O=([^/]+)/.exec(l.subject || '') || [])[1] || ''), sucursal: l.sucursal || '',
