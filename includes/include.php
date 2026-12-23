@@ -515,19 +515,11 @@ class class_nframework
             'platform' => $b->getPlatform(),
             'mobile' => $b->isMobile(),
         ];
-        $languages = [
-            'es' => 'es-MX',
-            'es-ES' => 'es-MX',
-            'es-MX' => 'es-MX',
-            'en-US' => 'en-US',
-            'en' => 'en-US',
-        ];
-        if (empty($_SERVER['HTTP_ACCEPT_LANGUAGE'])) {
-            $_SESSION['nf']['browser']['language'] = 'en-US';
-        } else {
-            $_SESSION['nf']['browser']['language'] = $languages[Locale::lookup(array_keys($languages), $_SERVER['HTTP_ACCEPT_LANGUAGE'], true, 'en-US')];
+        $_SESSION['nf']['browser']['language'] = nfBrowserLanguage($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '');
+        // Cambiar la llave de una sesión existente invalidaría los formularios que ya tiene abiertos.
+        if (empty($_SESSION['nf']['Anti-CSRF'])) {
+            $_SESSION['nf']['Anti-CSRF'] = bin2hex(random_bytes(16));
         }
-        $_SESSION['nf']['Anti-CSRF'] = bin2hex(random_bytes(16));
     }
 
     /**

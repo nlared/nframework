@@ -63,7 +63,7 @@ echo $textos[$nframework->langshort]['bienvenida'] ?? $textos['es']['bienvenida'
 PHP) ?>
 
 	<h3>Archivos de idioma</h3>
-	<p>Cada <code>includes/i18n/&lt;idioma&gt;.php</code> agrega su arreglo a <code>$nframework->languages['&lt;idioma&gt;']</code>. La carpeta del mismo nombre tiene las plantillas legales (<code>privacy.html</code>, <code>terms.html</code>, <code>righttoforget.html</code>). Para un idioma nuevo: copie ambos, tradúzcalos y agréguelo al mapa de <code>loadBrowserInfo()</code> en <code>includes/include.php</code>.</p>
+	<p>Cada <code>includes/i18n/&lt;idioma&gt;.php</code> agrega su arreglo a <code>$nframework->languages['&lt;idioma&gt;']</code>. La carpeta del mismo nombre tiene las plantillas legales (<code>privacy.html</code>, <code>terms.html</code>, <code>righttoforget.html</code>). Para un idioma nuevo: copie ambos, tradúzcalos y agréguelo al mapa de <code>nfBrowserLanguage()</code> en <code>includes/functions.php</code>.</p>
 	<p>Claves de primer nivel en <code>es-MX</code>: <code><?= htmlspecialchars(implode(', ', $claves['es-MX'])) ?></code>.</p>
 	<?php if ($soloEs || $soloEn) { ?>
 		<div class="remark warning">

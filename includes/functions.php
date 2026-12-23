@@ -1077,6 +1077,27 @@ function nfSafeRedirect($url, string $default = '/'): string
 }
 
 /**
+ * Idioma del framework que mejor corresponde a la cabecera Accept-Language. Para un idioma nuevo agréguelo al
+ * mapa (llaves en minúsculas).
+ *
+ *   nfBrowserLanguage('es-MX');            // 'es-MX'
+ *   nfBrowserLanguage('fr,en;q=0.8');      // 'en-US'
+ *
+ * @param mixed $header Valor de Accept-Language.
+ * @return string es-MX o en-US (por omisión)
+ */
+function nfBrowserLanguage($header): string
+{
+    $languages = ['es' => 'es-MX', 'es-es' => 'es-MX', 'es-mx' => 'es-MX', 'en-us' => 'en-US', 'en' => 'en-US'];
+    if (!is_string($header) || $header === '') {
+        return 'en-US';
+    }
+    // Con canonicalize, lookup() no devuelve la llave tal cual sino normalizada: 'es-MX' => 'es_mx'.
+    $match = (string) Locale::lookup(array_keys($languages), $header, true, 'en-US');
+    return $languages[strtolower(str_replace('_', '-', $match))] ?? 'en-US';
+}
+
+/**
  * Host público del sitio. Usa $config['url'] si existe para no confiar en la cabecera Host
  * (evita envenenamiento de enlaces en correos de restablecimiento/activación).
  *

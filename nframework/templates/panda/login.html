@@ -37,6 +37,9 @@
                 {{lng['rememberme']}} 
             </label>
         </div>
+        {% if msgError %}
+        <div class="remark alert fg-black" role="alert">{{msgError}}</div>
+        {% endif %}
         <div class="form-actions border-top border-bottom bd-white pt-6 pb-6 d-flex flex-center z-1">
             <button type="submit" class="button success">{{lng['login']}}</button>
             <div class="ml-auto">

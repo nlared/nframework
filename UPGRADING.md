@@ -21,6 +21,14 @@ Ver `docs/upgrades.php`.
 
 # Sin publicar
 
+## 2026-12-23 — «Formulario caducado» con el navegador en es-MX, y errores en el login
+
+- **Corrige:** si el navegador enviaba solo `es-MX` (o `es-ES`, `en-US`) en `Accept-Language`, la llave CSRF de la
+  sesión cambiaba en cada petición y todos los formularios respondían «Formulario caducado»; además el sitio salía en
+  inglés. No hay que cambiar código. La elección de idioma está ahora en `nfBrowserLanguage()`.
+- `/account/login` muestra el motivo cuando no se puede entrar (datos incorrectos, cuenta sin activar, demasiados
+  intentos). Si el sitio tiene su propia copia de `login.html`, agregue el bloque `{% if msgError %}`.
+
 ## 2026-12-23 — Llaves de acceso (passkeys, WebAuthn)
 
 - **Dependencia nueva** `web-auth/webauthn-lib`: después de actualizar ejecute Composer → **Update**, o
