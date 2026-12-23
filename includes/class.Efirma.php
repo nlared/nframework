@@ -550,9 +550,24 @@ function nfEfirmaInit(conf, onSelect) {
             post(fd).then(function (r) { r.items.forEach(function (it) { items[it.value] = it; }); render(); }, fail);
         }
     }
-    function askPassword() {
-        return Swal.fire({title: 'Contraseña de la llave privada', input: 'password', showCancelButton: true,
-            inputAttributes: {autocomplete: 'off'}}).then(function (r) {
+    /** Pide la contraseña del .key de `it` y devuelve la llave descifrada; si es incorrecta, el diálogo sigue abierto. */
+    function askPassword(it, llave) {
+        var esc = function (s) { return $('<div>').text(s || '').html(); };
+        return Swal.fire({
+            title: 'Firmar con su ' + (it.tipo === 'csd' ? 'CSD' : 'e.firma'),
+            html: '<div style="text-align:left">' + esc(it.rfc + ' · ' + it.nocert) +
+                (it.vence ? '<br><small>Vigente hasta ' + esc(it.vence) + '</small>' : '') +
+                '<br><small>La llave privada no sale de este navegador.</small></div>',
+            input: 'password', inputLabel: 'Contraseña de la llave privada (.key)',
+            inputAttributes: {autocomplete: 'off'}, showCancelButton: true,
+            confirmButtonText: 'Firmar', cancelButtonText: 'Cancelar',
+            preConfirm: function (pass) {
+                try { return KEYUTIL.getKey(llave.key, pass); } catch (e) {
+                    Swal.showValidationMessage('Contraseña incorrecta');
+                    return false;
+                }
+            }
+        }).then(function (r) {
             if (!r.isConfirmed) { throw 'Operación cancelada'; }
             return r.value;
         });
@@ -583,9 +598,9 @@ function nfEfirmaInit(conf, onSelect) {
             if (!it) { return Promise.reject('Seleccione una ' + (conf.tipo === 'csd' ? 'CSD' : 'e.firma') + '.'); }
             if (it.source !== 'client') { return Promise.reject('Las llaves guardadas en el servidor solo firman desde PHP (Efirma::sign).'); }
             var llave = nfEfirmaLlaves()[it.nocert];
-            var key = unlocked[it.nocert] ? Promise.resolve(unlocked[it.nocert]) : askPassword().then(function (pass) {
-                try { unlocked[it.nocert] = KEYUTIL.getKey(llave.key, pass); } catch (e) { throw 'Contraseña incorrecta.'; }
-                return unlocked[it.nocert];
+            var key = unlocked[it.nocert] ? Promise.resolve(unlocked[it.nocert]) : askPassword(it, llave).then(function (prv) {
+                unlocked[it.nocert] = prv;
+                return prv;
             });
             return key.then(function (prv) {
                 var one = function (s) {

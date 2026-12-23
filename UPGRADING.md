@@ -19,6 +19,16 @@ entradas.
 
 Ver `docs/upgrades.php`.
 
+# Sin publicar
+
+## 2026-12-23 — e.firma: diálogo de contraseña con los datos del certificado
+
+- Al firmar en el navegador (`nfEfirma[id].sign()`), el diálogo dice «Firmar con su CSD/e.firma», muestra el RFC,
+  el número de certificado y la vigencia, y tiene los botones «Firmar» y «Cancelar». Si la contraseña es incorrecta
+  el diálogo sigue abierto con «Contraseña incorrecta» en lugar de rechazar la firma con ese error. Afecta a sitios
+  que atrapaban el rechazo `'Contraseña incorrecta.'` para volver a pedirla: ya no llega (busque
+  `Contraseña incorrecta` en su JS). No hay que cambiar código.
+
 # 2026.8
 
 ## 2026-12-20 — IA: el esfuerzo vuelve a enviarse tal cual a los servidores compatibles
