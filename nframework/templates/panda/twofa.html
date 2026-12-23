@@ -18,11 +18,16 @@
 </style>
 <div class="box shadow-large-extra bg-glassmorphism fg-white bd-white formbox" style="max-width:420px">
     <div class="h3 text-weight-7 border-bottom bd-white pb-2">{{lng['twofa_title']}}</div>
+    {% if passkey %}
+    <p>{{lng['passkey_twofa_info']}}</p>
+    <div class="text-center mb-4">{{passkey|raw}}</div>
+    {% endif %}
+    {% if totp %}
     <p>{{lng['twofa_info']}}</p>
     <form action="/account/twofa" method="POST" class="mt-4 mb-2">
         <div class="form-group">
             <input type="text" name="code" data-role="input" inputmode="numeric" autocomplete="one-time-code"
-                pattern="[0-9 ]{6,7}" maxlength="7" required autofocus
+                pattern="[0-9 ]{6,7}" maxlength="7" required {% if not passkey %}autofocus{% endif %}
                 placeholder="{{lng['twofa_code']}}" data-prepend="<span class='mif-key'></span>" />
         </div>
         {% if msgError %}
@@ -33,6 +38,10 @@
             <a class="ml-auto fg-white" href="/account/login">{{lng['login']}}</a>
         </div>
     </form>
+    {% else %}
+    {% if msgError %}<div class="remark alert fg-black">{{msgError}}</div>{% endif %}
+    <a class="fg-white" href="/account/login">{{lng['login']}}</a>
+    {% endif %}
     <details class="mt-4">
         <summary style="cursor:pointer">{{lng['recovery_lost']}}</summary>
         <form action="/account/twofa" method="POST" class="mt-2">

@@ -118,7 +118,7 @@ class User implements ArrayAccess
         return !empty($this->info['username']) && $this->info['username'] != 'guest';
     }
     /**
-     * true si el usuario debe activar la verificación en dos pasos (TOTP) y aún no lo hace: el sitio la exige
+     * true si el usuario debe activar la verificación en dos pasos (TOTP o llave de acceso) y aún no lo hace: el sitio la exige
      * a todos ($config['twofa_required'], Admin → Sitio) o solo a él (campo twofa_required, Admin → Usuarios).
      * include.php lo usa para retenerlo en /account/twofa-setup hasta que la active.
      *
@@ -128,7 +128,7 @@ class User implements ArrayAccess
     public function twofaPending(): bool
     {
         global $config;
-        return $this->isLoggedIn() && self::twofaPendingFor(!empty($config['twofa_required']), (array) $this->info);
+        return $this->isLoggedIn() && self::twofaPendingFor(!empty($config['twofa_required']), (array) $this->info, nfWebAuthn::hasPasskeys((array) $this->info));
     }
 
     /**
@@ -379,11 +379,12 @@ class User implements ArrayAccess
      *
      * @param bool $siteRequired el sitio exige 2FA a todos
      * @param array<string, mixed> $info documento del usuario (twofa_required, twofa_secret)
+     * @param bool $hasPasskeys tiene una llave de acceso útil en este sitio: también cumple el requisito
      * @return bool
      */
-    public static function twofaPendingFor(bool $siteRequired, array $info): bool
+    public static function twofaPendingFor(bool $siteRequired, array $info, bool $hasPasskeys = false): bool
     {
-        return ($siteRequired || !empty($info['twofa_required'])) && empty($info['twofa_secret']);
+        return ($siteRequired || !empty($info['twofa_required'])) && empty($info['twofa_secret']) && !$hasPasskeys;
     }
 
     /**
@@ -394,7 +395,7 @@ class User implements ArrayAccess
      */
     public static function twofaExemptPath(string $path): bool
     {
-        if (in_array($path, ['/account/twofa-setup', '/account/logout', '/main.js', '/sw.js', '/manifest.json', '/nf.webmanifest', '/favicon.ico', '/robots.txt'], true)) {
+        if (in_array($path, ['/account/twofa-setup', '/account/webauthn', '/account/logout', '/main.js', '/sw.js', '/manifest.json', '/nf.webmanifest', '/favicon.ico', '/robots.txt'], true)) {
             return true;
         }
         return str_starts_with($path, '/images/');

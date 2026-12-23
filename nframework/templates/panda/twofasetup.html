@@ -41,5 +41,12 @@
             <a class="ml-auto fg-white" href="/account/logout">{{lng['logout_link']}}</a>
         </div>
     </form>
+    {% if passkeys %}
+    <div class="border-top bd-white pt-4 mt-4">
+        <h5 class="mt-0">{{lng['passkey_or']}}</h5>
+        <p>{{lng['passkey_info']}}</p>
+        {% include 'passkeyadd.html' %}
+    </div>
+    {% endif %}
 </div>
 {{nframework['themeSwitcher']|raw}}

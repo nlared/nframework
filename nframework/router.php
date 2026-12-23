@@ -30,10 +30,10 @@ function replaceVarsAtUrl($url, $vars)
 }
 
 /**
- * Marca la sesión como autenticada (regenerando el id para evitar fijación de sesión)
- * y redirige al destino guardado o al inicio correspondiente.
+ * Marca la sesión como autenticada (regenerando el id para evitar fijación de sesión), la cierra y devuelve
+ * la URL a la que hay que ir: el destino guardado o el inicio correspondiente.
  */
-function nfCompleteLogin(User $user): void
+function nfStartLogin(User $user): string
 {
 	session_regenerate_id(true);
 	$_SESSION['user'] = $user->_id;
@@ -46,13 +46,28 @@ function nfCompleteLogin(User $user): void
 		if (strpos($redir, '/') !== 0) {
 			$redir .= (str_contains($redir, '?') ? '&' : '?') . 'uid=' . encryptSessionId($user->_id, SESSION_KEY);
 		}
-		header('Location: ' . $redir);
-	} elseif ($user->in('admins')) {
-		header('Location: /admin/');
-	} else {
-		header('Location: /');
+		return $redir;
 	}
+	return $user->in('admins') ? '/admin/' : '/';
+}
+
+/**
+ * Inicia la sesión del usuario (nfStartLogin()) y redirige.
+ */
+function nfCompleteLogin(User $user): void
+{
+	header('Location: ' . nfStartLogin($user));
 	exit();
+}
+
+/**
+ * Activa una llave de recuperación nueva y la devuelve para mostrarla una sola vez (se guarda su hash).
+ */
+function nfNewRecoveryKey(User $user): string
+{
+	$key = User::recoveryKeyGenerate();
+	$user->twofa_recovery = User::recoveryKeyHash($key);
+	return $key;
 }
 
 /**
@@ -162,7 +177,7 @@ $router->addRoute('/account/login', function (string $route, array $p) {
 				exit();
 			}
 
-			if (!empty($user->twofa_secret)) {
+			if (!empty($user->twofa_secret) || nfWebAuthn::hasPasskeys($user->info)) {
 				session_regenerate_id(true);
 				$_SESSION['tmp_user'] = $user->_id;
 				header('location: /account/twofa');
@@ -197,6 +212,7 @@ $router->addRoute('/account/login', function (string $route, array $p) {
 		'lng' => $nframework->language(),
 		'config' => $config, //TODO: Solo pasar lo necesario
 		'oauths' => $oauths,
+		'passkey' => nfWebAuthn::available() ? nfWebAuthn::button('login', (string) $nframework->language['passkey_login'], 'button info') : '',
 		'msgError' => $msgError
 	]);
 	//print_r($config);
@@ -211,18 +227,21 @@ $router->addRoute('/account/twofa', function (string $route, array $p) {
 	$msgError = '';
 	$code = is_string($_POST['code'] ?? null) ? trim($_POST['code']) : '';
 	$recovery = is_string($_POST['recovery'] ?? null) ? trim($_POST['recovery']) : '';
+	$user = new User([
+		'_id' => $_SESSION['tmp_user']
+	]);
+	$hasPasskeys = nfWebAuthn::hasPasskeys($user->info);
 	if ($code !== '' || $recovery !== '') {
-		$user = new User([
-			'_id' => $_SESSION['tmp_user']
-		]);
 		if (!nflogAttempt('twofa:' . $GLOBALS['ip'], 10, 900)) {
 			$msgError = 'Demasiados intentos, intente más tarde.';
 		} elseif ($code !== '' && !empty($user->twofa_secret) && TOTP::create($user->twofa_secret)->verify((string) preg_replace('/\D/', '', $code))) {
 			nfCompleteLogin($user);
-		} elseif ($recovery !== '' && !empty($user->twofa_secret) && User::recoveryKeyMatches($recovery, $user->twofa_recovery)) {
-			// La llave es de un solo uso: se borra junto con el 2FA y el usuario lo vuelve a configurar.
+		} elseif ($recovery !== '' && (!empty($user->twofa_secret) || $hasPasskeys) && User::recoveryKeyMatches($recovery, $user->twofa_recovery)) {
+			// La llave es de un solo uso: se borra junto con el 2FA (también las llaves de acceso, que pudieron
+			// perderse con el teléfono) y el usuario lo vuelve a configurar.
 			unset($user->twofa_recovery);
 			unset($user->twofa_secret);
+			nfWebAuthn::remove((string) $user->_id);
 			error_log('nframework 2FA: ' . $user->username . ' entró con su llave de recuperación desde ' . $GLOBALS['ip']);
 			$_SESSION['login_redirect'] = '/account/security?recovered=1';
 			nfCompleteLogin($user);
@@ -237,11 +256,159 @@ $router->addRoute('/account/twofa', function (string $route, array $p) {
 		'nframework' => [
 			'themeSwitcher' => $nframework->themeSwitcher()
 		],
+		'totp' => !empty($user->twofa_secret),
+		'passkey' => $hasPasskeys ? nfWebAuthn::button('twofa', (string) $nframework->language['passkey_use'], 'button success') : '',
 		'msgError' => $msgError,
 		'lng' => $nframework->language(),
 	]);
 }, ['GET', 'POST']);
 
+
+/**
+ * Variables de las plantillas passkeyadd.html y security.html: si se ofrecen llaves de acceso, si falta confirmar
+ * la identidad y con qué, y (con $list) las llaves del usuario.
+ *
+ * @param User $user usuario con sesión
+ * @param bool $list incluye las llaves registradas
+ * @return array<string, mixed>
+ */
+function nfPasskeyView(User $user, bool $list = false): array
+{
+	global $nframework;
+	$lng = $nframework->language;
+	$available = nfWebAuthn::available();
+	$confirmed = nfWebAuthn::confirmed($user->info);
+	if ($available) {
+		nfWebAuthn::assets();
+	}
+	$fmt = fn($d) => $d instanceof MongoDB\BSON\UTCDateTime ? $d->toDateTime()->setTimezone(new DateTimeZone(date_default_timezone_get()))->format('Y-m-d H:i') : '';
+	return [
+		'passkeys' => $available,
+		'confirmed' => $confirmed,
+		'confirmMethods' => $confirmed ? [] : nfWebAuthn::confirmMethods($user->info),
+		'passkeyConfirm' => $available ? nfWebAuthn::button('confirm', (string) $lng['passkey_confirm'], 'button success') : '',
+		'passkeyAdd' => $available ? nfWebAuthn::button('register', (string) $lng['passkey_add'], 'button success') : '',
+		'passkeyRows' => !$list || !nfWebAuthn::enabled() ? [] : array_map(fn($d) => [
+			'id' => (string) $d['_id'],
+			'name' => (string) ($d['name'] ?? ''),
+			'synced' => !empty($d['backupStatus']),
+			'other' => $d['rp'] !== nfWebAuthn::rpId() ? (string) $d['rp'] : '',
+			'since' => $fmt($d['created_at'] ?? null),
+			'last' => $fmt($d['last_used'] ?? null),
+		], nfWebAuthn::all((string) $user->_id)),
+	];
+}
+
+/**
+ * Llaves de acceso (nfWebAuthn, /nframework/js/webauthn.js). Responde JSON a {op, CSRFToken, ...}:
+ *  - login-options / login: entrar sin contraseña (invitado).
+ *  - twofa-options / twofa: segundo paso, con el usuario pendiente en $_SESSION['tmp_user'].
+ *  - confirm-options / confirm, confirm-code, confirm-password: confirmar la identidad del usuario con sesión.
+ *  - register-options / register: agregar una llave (requiere haber confirmado).
+ */
+$router->addRoute('/account/webauthn', function (string $route, array $p) {
+	global $user, $ip;
+	header('Content-Type: application/json; charset=utf-8');
+	header('Cache-Control: no-store');
+	$reply = function (int $code, array $data) {
+		http_response_code($code);
+		echo json_encode($data);
+	};
+	$text = fn(string $key): string => is_string($_POST[$key] ?? null) ? $_POST[$key] : '';
+	$op = $text('op');
+	if (!nfWebAuthn::available()) {
+		$reply(404, ['error' => 'Las llaves de acceso no están disponibles en este sitio.']);
+		return;
+	}
+	if (!csrfValidate()) {
+		$reply(403, ['error' => 'Formulario caducado, recargue la página.']);
+		return;
+	}
+	$tooMany = ['error' => 'Demasiados intentos, intente más tarde.'];
+	try {
+		if ($op === 'login-options') {
+			$reply(200, ['options' => nfWebAuthn::startAssertion('login')]);
+			return;
+		}
+		if ($op === 'login' || $op === 'twofa' || $op === 'twofa-options') {
+			$tmp = $op === 'login' ? '' : (string) ($_SESSION['tmp_user'] ?? '');
+			if ($op !== 'login' && $tmp === '') {
+				$reply(401, ['error' => 'La sesión caducó, entre de nuevo.']);
+				return;
+			}
+			if ($op === 'twofa-options') {
+				$reply(200, ['options' => nfWebAuthn::startAssertion('twofa', $tmp)]);
+				return;
+			}
+			if (!nflogAttempt('webauthn:' . $ip, 10, 900)) {
+				$reply(429, $tooMany);
+				return;
+			}
+			$account = new User(['_id' => nfWebAuthn::finishAssertion($op, $text('credential'), $tmp)]);
+			if (!$account->isLoggedIn() || !empty($account->disabled) || $account->active === false) {
+				$reply(403, ['error' => 'La cuenta no está activada.']);
+				return;
+			}
+			nflogReset('webauthn:' . $ip);
+			$reply(200, ['redirect' => nfStartLogin($account)]);
+			return;
+		}
+
+		if (!$user->isLoggedIn()) {
+			$reply(401, ['error' => 'La sesión caducó, entre de nuevo.']);
+			return;
+		}
+		$id = (string) $user->_id;
+		if ($op === 'confirm-options') {
+			$reply(200, ['options' => nfWebAuthn::startAssertion('confirm', $id)]);
+		} elseif (in_array($op, ['confirm', 'confirm-code', 'confirm-password'], true)) {
+			if (!nflogAttempt('security:' . $id, 10, 900)) {
+				$reply(429, $tooMany);
+				return;
+			}
+			$methods = nfWebAuthn::confirmMethods($user->info);
+			if ($op === 'confirm') {
+				nfWebAuthn::finishAssertion('confirm', $text('credential'), $id);
+			} elseif ($op === 'confirm-code') {
+				$code = (string) preg_replace('/\D/', '', $text('code'));
+				if (!in_array('code', $methods, true) || strlen($code) !== 6 || !TOTP::createFromSecret((string) $user->twofa_secret)->verify($code, null, 15)) {
+					throw new RuntimeException('Código incorrecto. Escriba el código que muestra su app de autenticación.');
+				}
+			} elseif (!in_array('password', $methods, true) || !nfPasswordVerify($text('password'), $user->password)) {
+				throw new RuntimeException('Contraseña incorrecta.');
+			}
+			nflogReset('security:' . $id);
+			nfWebAuthn::confirm($id);
+			$reply(200, ['ok' => true]);
+		} elseif ($op === 'register-options' || $op === 'register') {
+			if (!nfWebAuthn::confirmed($user->info)) {
+				$reply(403, ['error' => 'Confirme su identidad para agregar una llave de acceso. Recargue la página.']);
+			} elseif ($op === 'register-options') {
+				$reply(200, ['options' => nfWebAuthn::startRegistration($user)]);
+			} else {
+				$first = empty($user->twofa_secret) && !nfWebAuthn::hasPasskeys($user->info);
+				nfWebAuthn::finishRegistration($user, $text('credential'), User::describeAgent((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')));
+				// La sesión que registró la llave ya demostró quién es: puede seguir administrando.
+				nfWebAuthn::confirm($id);
+				$redir = (string) ($_SESSION['login_redirect'] ?? '');
+				$_SESSION['login_redirect'] = '';
+				$out = ['redirect' => nfSafeRedirect($redir !== '' && !str_starts_with($redir, '/account/') ? $redir : '/account/security')];
+				if ($first) {
+					$out['recovery'] = nfNewRecoveryKey($user);
+				}
+				$reply(200, $out);
+			}
+		} else {
+			$reply(400, ['error' => 'Operación no válida.']);
+		}
+	} catch (RuntimeException $e) {
+		// Los errores de MongoDB también son RuntimeException, y su mensaje no es para el usuario.
+		if ($e instanceof MongoDB\Driver\Exception\Exception) {
+			throw $e;
+		}
+		$reply(400, ['error' => $e->getMessage()]);
+	}
+}, 'POST');
 
 /**
  * Activación de la verificación en dos pasos (TOTP) del usuario con sesión. El secreto vive en la sesión
@@ -259,6 +426,11 @@ $router->addRoute('/account/twofa-setup', function (string $route, array $p) {
 	};
 	if (!empty($user->twofa_secret)) {
 		$done();
+	}
+	// Quien ya tiene llaves de acceso confirma con una antes de agregar otro factor.
+	if (nfWebAuthn::hasPasskeys($user->info) && !nfWebAuthn::confirmed($user->info)) {
+		header('Location: /account/security');
+		exit();
 	}
 	if (empty($_SESSION['twofa_setup']) || !is_string($_SESSION['twofa_setup'])) {
 		// 20 bytes (160 bits, lo que recomienda RFC 4226): 32 caracteres, cómodos de capturar a mano.
@@ -280,8 +452,7 @@ $router->addRoute('/account/twofa-setup', function (string $route, array $p) {
 			unset($_SESSION['twofa_setup']);
 			nflogReset('twofasetup:' . $user->_id);
 			// Llave de recuperación: se muestra una sola vez; se guarda solo su hash.
-			$key = User::recoveryKeyGenerate();
-			$user->twofa_recovery = User::recoveryKeyHash($key);
+			$key = nfNewRecoveryKey($user);
 			$redir = (string) ($_SESSION['login_redirect'] ?? '');
 			$_SESSION['login_redirect'] = '';
 			$nframework->usecommon = true;
@@ -307,18 +478,21 @@ $router->addRoute('/account/twofa-setup', function (string $route, array $p) {
 		'secret' => trim(chunk_split($_SESSION['twofa_setup'], 4, ' ')),
 		'required' => $user->twofaPending(),
 		'csrf' => csrfToken('/account/twofa-setup'),
+	] + nfPasskeyView($user) + [
 		'msgError' => $msgError,
 	]);
 }, ['GET', 'POST']);
 
 /**
  * Seguridad de la cuenta: estado del 2FA, activarlo (/account/twofa-setup), desactivarlo si no es obligatorio
- * y generar una llave de recuperación nueva. Desactivar y regenerar piden un código vigente de la app.
+ * y generar una llave de recuperación nueva. Desactivar y regenerar piden un código vigente de la app o haber
+ * confirmado la identidad (nfWebAuthn::confirmed()), igual que agregar o eliminar llaves de acceso.
  */
 $router->addRoute('/account/security', function (string $route, array $p) {
 	global $twig, $config, $nframework, $user;
 	$user->requireAuth();
-	$active = !empty($user->twofa_secret);
+	$totp = !empty($user->twofa_secret);
+	$hasPasskeys = nfWebAuthn::hasPasskeys($user->info);
 	$msgError = '';
 	$msgOk = !empty($_GET['recovered'])
 		? 'Entró con su llave de recuperación: se desactivó la verificación en dos pasos. Actívela de nuevo para generar otra llave.'
@@ -329,16 +503,34 @@ $router->addRoute('/account/security', function (string $route, array $p) {
 		$code = is_string($_POST['code'] ?? null) ? (string) preg_replace('/\D/', '', $_POST['code']) : '';
 		if (!csrfValidate()) {
 			$msgError = 'Formulario caducado, intente de nuevo.';
-		} elseif (!$active || !in_array($op, ['recovery', 'disable'], true)) {
+		} elseif ($op === 'pkrename' && nfWebAuthn::enabled()) {
+			nfWebAuthn::rename((string) $user->_id, is_string($_POST['id'] ?? null) ? $_POST['id'] : '', is_string($_POST['name'] ?? null) ? $_POST['name'] : '');
+			$msgOk = 'Nombre guardado.';
+		} elseif ($op === 'pkdelete' && nfWebAuthn::enabled()) {
+			$id = is_string($_POST['id'] ?? null) ? $_POST['id'] : '';
+			$usable = array_column(nfWebAuthn::all((string) $user->_id, nfWebAuthn::rpId()), '_id');
+			if (!nfWebAuthn::confirmed($user->info)) {
+				$msgError = 'Confirme su identidad para eliminar una llave de acceso.';
+			} elseif ($user->twofaRequired() && !$totp && $usable === [$id]) {
+				$msgError = 'La verificación en dos pasos es obligatoria para su cuenta: agregue otra llave o una app de autenticación antes de eliminar esta.';
+			} elseif ($id !== '' && nfWebAuthn::remove((string) $user->_id, $id) > 0) {
+				$user = new User(['_id' => $user->_id]);
+				$hasPasskeys = nfWebAuthn::hasPasskeys($user->info);
+				if (!$totp && !$hasPasskeys) {
+					unset($user->twofa_recovery);
+				}
+				$msgOk = 'Llave de acceso eliminada. Bórrela también de su dispositivo o gestor de contraseñas.';
+			}
+		} elseif (!in_array($op, ['recovery', 'disable'], true) || (!$totp && ($op === 'disable' || !$hasPasskeys))) {
 			$msgError = 'Operación no válida.';
 		} elseif (!nflogAttempt('security:' . $user->_id, 10, 900)) {
 			$msgError = 'Demasiados intentos, intente más tarde.';
-		} elseif (strlen($code) !== 6 || !TOTP::createFromSecret((string) $user->twofa_secret)->verify($code, null, 15)) {
-			$msgError = 'Código incorrecto. Escriba el código que muestra su app de autenticación.';
+		} elseif (!nfWebAuthn::confirmed($user->info)
+			&& (!$totp || strlen($code) !== 6 || !TOTP::createFromSecret((string) $user->twofa_secret)->verify($code, null, 15))) {
+			$msgError = !$totp ? 'Confirme su identidad con su llave de acceso.' : 'Código incorrecto. Escriba el código que muestra su app de autenticación.';
 		} elseif ($op === 'recovery') {
 			nflogReset('security:' . $user->_id);
-			$key = User::recoveryKeyGenerate();
-			$user->twofa_recovery = User::recoveryKeyHash($key);
+			$key = nfNewRecoveryKey($user);
 			$nframework->usecommon = true;
 			echo $twig->load('recoverykey.html')->render([
 				'nframework' => ['themeSwitcher' => $nframework->themeSwitcher()],
@@ -348,14 +540,16 @@ $router->addRoute('/account/security', function (string $route, array $p) {
 				'continue' => '/account/security',
 			]);
 			return;
-		} elseif ($user->twofaRequired()) {
+		} elseif ($user->twofaRequired() && !$hasPasskeys) {
 			$msgError = 'La verificación en dos pasos es obligatoria para su cuenta; no se puede desactivar.';
 		} else {
 			nflogReset('security:' . $user->_id);
 			unset($user->twofa_secret);
-			unset($user->twofa_recovery);
-			$active = false;
-			$msgOk = 'Se desactivó la verificación en dos pasos.';
+			$totp = false;
+			if (!$hasPasskeys) {
+				unset($user->twofa_recovery);
+			}
+			$msgOk = $hasPasskeys ? 'Se quitó la app de autenticación; sus llaves de acceso siguen activas.' : 'Se desactivó la verificación en dos pasos.';
 		}
 	}
 
@@ -363,12 +557,15 @@ $router->addRoute('/account/security', function (string $route, array $p) {
 	echo $twig->load('security.html')->render([
 		'nframework' => ['themeSwitcher' => $nframework->themeSwitcher()],
 		'lng' => $nframework->language(),
-		'active' => $active,
+		'active' => $totp || $hasPasskeys,
+		'totp' => $totp,
+		'hasPasskeys' => $hasPasskeys,
 		'required' => $user->twofaRequired(),
 		'hasRecovery' => !empty($user->twofa_recovery),
 		'csrf' => csrfToken('/account/security'),
 		'msgError' => $msgError,
 		'msgOk' => $msgOk,
+	] + nfPasskeyView($user, true) + [
 	]);
 }, ['GET', 'POST']);
 
@@ -643,7 +840,7 @@ $nfAccountHome = function (string $route, array $p) {
 		'username' => (string) $user->username,
 		'name' => (string) ($user->name ?? ''),
 		'avatar' => $user->gravatar(120, 120) . '?v=' . (int) ($user->picture_updated ?? 0),
-		'twofa' => !empty($user->twofa_secret),
+		'twofa' => !empty($user->twofa_secret) || nfWebAuthn::hasPasskeys($user->info),
 		'sessions' => count((array) $user->sessions),
 		'admin' => $user->in('admins'),
 		// Solo si el crouter.php del sitio declara rutas con nfApi.

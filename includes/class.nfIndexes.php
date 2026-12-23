@@ -48,6 +48,8 @@ class nfIndexes
             // nfPush: dispositivos de un usuario (envío, /account/notifications) y los de una sesión al cerrarla.
             ['collection' => 'endpoints', 'key' => ['user' => 1, 'updated_at' => -1]],
             ['collection' => 'endpoints', 'key' => ['session' => 1]],
+            // nfWebAuthn: llaves de acceso de un usuario (la búsqueda al entrar es por _id).
+            ['collection' => 'webauthn', 'key' => ['user' => 1, 'created_at' => 1]],
             // Admin → Notificaciones: historial de envíos.
             ['collection' => 'nfpushlog', 'key' => ['fecha' => -1]],
         ];

@@ -21,6 +21,23 @@ Ver `docs/upgrades.php`.
 
 # Sin publicar
 
+## 2026-12-23 — Llaves de acceso (passkeys, WebAuthn)
+
+- **Dependencia nueva** `web-auth/webauthn-lib`: después de actualizar ejecute Composer → **Update**, o
+  `cd includes && php composer.phar update web-auth/webauthn-lib --with-dependencies --ignore-platform-reqs`
+  (Install no basta si ya existe un `composer.lock` anterior).
+- Apagadas por omisión. Se activan en Admin → Sitio («Permitir llaves de acceso», `$config['webauthn']`) y requieren
+  HTTPS y la URL pública del sitio, a cuyo dominio quedan ligadas. Con la opción apagada nada cambia al entrar.
+- Al activarlas, `/account/login` ofrece entrar con llave y `/account/security` permite administrarlas. Un usuario con
+  alguna llave tiene 2FA: con contraseña u OAuth se le pide la llave (o su código) en `/account/twofa`. También cumple
+  el 2FA obligatorio.
+- La llave de recuperación y Admin → Usuarios → «Restablecer 2FA» ahora borran también las llaves de acceso (y
+  «Restablecer 2FA», la llave de recuperación).
+- Afecta a sitios que consultan `twofa_secret` para saber si hay 2FA: agregue `nfWebAuthn::hasPasskeys($user->info)`.
+  Búsquelo con `grep -rn "twofa_secret" --include=*.php .` Los que copiaron `login.html`, `twofa.html`, `twofasetup.html` o
+  `security.html` deben incorporar los bloques nuevos.
+- Índice nuevo en la colección `webauthn`: lo crea `nframework/test.php` (Admin → Sistema avisa si falta).
+
 ## 2026-12-23 — e.firma: diálogo de contraseña con los datos del certificado
 
 - Al firmar en el navegador (`nfEfirma[id].sign()`), el diálogo dice «Firmar con su CSD/e.firma», muestra el RFC,

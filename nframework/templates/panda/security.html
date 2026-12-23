@@ -25,35 +25,64 @@
         {% if active %}<span class="tag success">{{lng['security_active']}}</span>{% else %}<span class="tag">{{lng['security_inactive']}}</span>{% endif %}
         {% if required %}<span class="tag warning">{{lng['security_required']}}</span>{% endif %}
     </h5>
-    {% if not active %}
+    {% if not totp %}
         <p>{{lng['security_enable_info']}}</p>
         <a href="/account/twofa-setup" class="button success"><span class="mif-key"></span>&nbsp;{{lng['security_enable']}}</a>
-    {% else %}
+    {% endif %}
+    {% if passkeys or passkeyRows %}
+        <h5 class="mt-4">{{lng['passkey_title']}} <span class="tag">{{passkeyRows|length}}</span></h5>
+        <p>{{lng['passkey_info']}}</p>
+        {% for r in passkeyRows %}
+        <div class="border-top bd-white pt-2 pb-2">
+            <form action="/account/security" method="POST" class="d-flex flex-wrap flex-align-center m-0" style="gap:.5rem">
+                <input type="hidden" name="CSRFToken" value="{{csrf}}">
+                <input type="hidden" name="id" value="{{r.id}}">
+                <input type="text" name="name" value="{{r.name}}" maxlength="60" class="input-small" style="flex:1;min-width:10rem" aria-label="{{lng['account_name']}}">
+                <button class="button small" name="op" value="pkrename" title="{{lng['save']}}"><span class="mif-floppy-disk"></span></button>
+                {% if confirmed %}
+                <button class="button small alert" name="op" value="pkdelete" title="{{lng['passkey_delete']}}"
+                    onclick="return confirm('{{lng['passkey_delete_confirm']|e('js')}}');"><span class="mif-bin"></span></button>
+                {% endif %}
+            </form>
+            <small>{{lng['passkey_since']}}: {{r.since}} · {{lng['account_last']}}: {{r.last ?: '—'}}
+                {% if r.synced %}· {{lng['passkey_synced']}}{% endif %}
+                {% if r.other %}<span class="tag alert">{{lng['passkey_other_domain']}} {{r.other}}</span>{% endif %}</small>
+        </div>
+        {% endfor %}
+        {% if passkeys %}<div class="mt-2">{% include 'passkeyadd.html' %}</div>{% endif %}
+    {% endif %}
+    {% if active %}
         <h5 class="mt-4">{{lng['recovery_title']}}
             {% if hasRecovery %}<span class="tag success">{{lng['recovery_has']}}</span>{% else %}<span class="tag alert">{{lng['recovery_none']}}</span>{% endif %}
         </h5>
         <p>{{lng['recovery_info']}}</p>
+        {% if totp or confirmed %}
         <form action="/account/security" method="POST" class="mb-4">
             <input type="hidden" name="CSRFToken" value="{{csrf}}">
             <input type="hidden" name="op" value="recovery">
+            {% if totp and not confirmed %}
             <div class="form-group">
             <input type="text" name="code" data-role="input" inputmode="numeric" autocomplete="one-time-code"
                 pattern="[0-9 ]{6,7}" maxlength="7" required
                 placeholder="{{lng['twofa_code']}}" data-prepend="<span class='mif-key'></span>" />
             </div>
+            {% endif %}
             <button class="button primary mt-2"><span class="mif-lock"></span>&nbsp;{{lng['recovery_generate']}}</button>
         </form>
-        {% if not required %}
-        <h5 class="mt-4">{{lng['security_disable']}}</h5>
-        <form action="/account/security" method="POST" onsubmit="return confirm('{{lng['security_disable_confirm']|e('js')}}');">
+        {% endif %}
+        {% if totp and (not required or hasPasskeys) %}
+        <h5 class="mt-4">{{lng[hasPasskeys ? 'passkey_totp_disable' : 'security_disable']}}</h5>
+        <form action="/account/security" method="POST" onsubmit="return confirm('{{lng[hasPasskeys ? 'passkey_totp_disable_confirm' : 'security_disable_confirm']|e('js')}}');">
             <input type="hidden" name="CSRFToken" value="{{csrf}}">
             <input type="hidden" name="op" value="disable">
+            {% if totp and not confirmed %}
             <div class="form-group">
             <input type="text" name="code" data-role="input" inputmode="numeric" autocomplete="one-time-code"
                 pattern="[0-9 ]{6,7}" maxlength="7" required
                 placeholder="{{lng['twofa_code']}}" data-prepend="<span class='mif-key'></span>" />
             </div>
-            <button class="button alert mt-2">{{lng['security_disable']}}</button>
+            {% endif %}
+            <button class="button alert mt-2">{{lng[hasPasskeys ? 'passkey_totp_disable' : 'security_disable']}}</button>
         </form>
         {% endif %}
     {% endif %}

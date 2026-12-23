@@ -353,6 +353,10 @@ Dentro de rutas está además `$twig` (plantillas de `nframework/templates`). **
   activa con `nfPush::button()` (menú del usuario, `/account/notifications`); llaves VAPID automáticas. En iOS solo con
   el sitio agregado a la pantalla de inicio. Admin → Notificaciones (`/admin/push/`) envía por usuario, grupo,
   dispositivo o con un filtro de IA (`TablefIA` sobre `users`). Ver `docs/push.php`.
+- **Llaves de acceso (passkeys/WebAuthn)**: `nfWebAuthn` (Admin → Sitio, `$config['webauthn']`; `/account/security`, POST
+  `/account/webauthn`, colección `webauthn`). Una llave cuenta como 2FA: para saber si un usuario tiene segundo factor use
+  `nfWebAuthn::hasPasskeys($user->info)` además de `twofa_secret`, y en un login propio llame `nfTwofaChallenge()`.
+  Quedan ligadas al dominio de `$config['url']`. Ver `docs/passkeys.php`.
 - **IA**: `nfAI::json($selector, $sistema, $mensaje, $jsonSchema, $opciones)` → `['data', 'usage', 'model']` y
   `nfAI::text($selector, $sistema, $mensaje, $opciones)` → `['text', 'usage', 'model']` con los proveedores de Admin → IA
   (Anthropic por SDK; OpenAI, Gemini y compatibles —Ollama, LM Studio, vLLM, OpenRouter...— por HTTP). Selector: `''`

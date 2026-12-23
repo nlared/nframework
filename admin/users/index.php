@@ -48,6 +48,7 @@ if ($nframework->isAjax()) {
 				$db->sessions->deleteMany(['_id' => ['$in' => $sessions]]);
 			}
 			$db->usersgroups->updateMany(['users' => toMongoId($id)], ['$pull' => ['users' => toMongoId($id)]]);
+			nfWebAuthn::remove($id);
 			$db->users->deleteOne(['_id' => toMongoId($id)]);
 			$result = ['error' => false];
 		}

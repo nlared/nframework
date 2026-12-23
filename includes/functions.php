@@ -1018,7 +1018,7 @@ function nfIpMatches(string $ip, string $rule): bool
 
 /**
  * Paso de verificación en dos pasos para los inicios de sesión externos (OAuth de Google, Microsoft, Facebook):
- * si el usuario ya tiene twofa_secret, quita la sesión recién creada, lo deja pendiente en
+ * si el usuario ya tiene twofa_secret o una llave de acceso (nfWebAuthn), quita la sesión recién creada, lo deja pendiente en
  * $_SESSION['tmp_user'] y lo envía a /account/twofa, como hace /account/login con contraseña. Llámela justo
  * después de asignar $_SESSION['user']; sin 2FA no hace nada. $_SESSION['login_redirect'] se conserva.
  *
@@ -1036,8 +1036,8 @@ function nfTwofaChallenge(string $userId): void
     if (!isValidObjectId($userId)) {
         return;
     }
-    $doc = $m->{$config['sitedb']}->users->findOne(['_id' => toMongoId($userId)], ['projection' => ['twofa_secret' => 1]]);
-    if (empty($doc['twofa_secret'])) {
+    $doc = $m->{$config['sitedb']}->users->findOne(['_id' => toMongoId($userId)], ['projection' => ['twofa_secret' => 1, 'passkeys' => 1]]);
+    if (empty($doc['twofa_secret']) && !nfWebAuthn::hasPasskeys(['passkeys' => (array) ($doc['passkeys'] ?? [])])) {
         return;
     }
     unset($_SESSION['user']);

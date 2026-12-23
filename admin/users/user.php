@@ -24,7 +24,8 @@ $twofarequired = new inputCheckbox(['dataset' => &$dataset, 'field' => 'twofa_re
 // Usuario editado (vacío si todavía no existe). El secreto del 2FA nunca se muestra ni viaja al navegador.
 $target = new User(['_id' => $userId]);
 $exists = !empty($target->_id);
-$twofaActive = $exists && !empty($db->users->findOne(['_id' => $userId], ['projection' => ['twofa_secret' => 1]])['twofa_secret'] ?? null);
+$passkeyCount = $exists ? count(nfWebAuthn::all((string) $target->_id)) : 0;
+$twofaActive = $exists && (!empty($target->info['twofa_secret']) || $passkeyCount > 0);
 
 /**
  * Fecha y hora local de un timestamp Unix; '—' si no hay.
@@ -156,11 +157,12 @@ if ($nframework->isAjax()) {
 			$result = ['error' => false, 'js' => 'toast("Contraseña cambiada.");'];
 		}
 	} elseif ($op === 'twofareset') {
-		// El usuario pierde su teléfono: se borra el secreto y, si el 2FA es obligatorio, lo activa de nuevo al entrar.
+		// El usuario pierde su teléfono: se borran el secreto, sus llaves de acceso y la de recuperación; si el 2FA es obligatorio, lo activa de nuevo al entrar.
 		if (!$exists) {
 			$result = ['error' => 'Usuario inválido.'];
 		} else {
-			$db->users->updateOne(['_id' => $userId], ['$unset' => ['twofa_secret' => '']]);
+			$db->users->updateOne(['_id' => $userId], ['$unset' => ['twofa_secret' => '', 'twofa_recovery' => '']]);
+			nfWebAuthn::remove((string) $target->_id);
 			$result = ['error' => false, 'ids' => ['twofaStatus' => '<span class="tag">No activada</span>']];
 		}
 	} elseif (in_array($op, ['sesclose', 'sesall', 'sesidle', 'sesclean'], true)) {
@@ -286,7 +288,7 @@ $csrf = csrfToken(NF_AJAX_FORM_ACTION);
 			</div>
 			<hr>
 			<div class="d-flex flex-align-center flex-justify-between flex-wrap" style="gap:.5rem">
-				<div><strong>Verificación en dos pasos</strong><div class="m-0" id="twofaStatus"><?= $twofaActive ? '<span class="tag success">Activa</span>' : '<span class="tag">No activada</span>' ?></div></div>
+				<div><strong>Verificación en dos pasos</strong><div class="m-0" id="twofaStatus"><?= $twofaActive ? '<span class="tag success">Activa</span>' . ($passkeyCount > 0 ? ' <span class="tag info">' . $passkeyCount . ' llave(s) de acceso</span>' : '') : '<span class="tag">No activada</span>' ?></div></div>
 				<?php if ($twofaActive) { ?>
 					<button type="button" class="button warning" onclick="nfTwofaReset();"><span class="mif-key"></span>&nbsp;Restablecer 2FA</button>
 				<?php } ?>
@@ -343,7 +345,7 @@ $csrf = csrfToken(NF_AJAX_FORM_ACTION);
 	function nfTwofaReset() {
 		Swal.fire({
 			title: '¿Restablecer la verificación en dos pasos?',
-			text: 'El usuario tendrá que volver a escanear el código QR.',
+			text: 'Se borran su app de autenticación, sus llaves de acceso y su llave de recuperación; tendrá que configurarlas de nuevo.',
 			icon: 'warning', showCancelButton: true, confirmButtonText: 'Restablecer', cancelButtonText: 'Cancelar'
 		}).then(function (r) {
 			if (r.isConfirmed) {

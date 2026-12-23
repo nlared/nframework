@@ -46,6 +46,9 @@
                 {% endif %}
             </div>
         </div>
+        {% if passkey %}
+        <div class="text-center mt-4">{{passkey|raw}}</div>
+        {% endif %}
         {% if config['canregister']  and (config['google_oauth_client_enable'] or config['facebook_oauth_client_enable'] or config['microsoft_oauth_client_enable'] or config['twitter_oauth_client_enable'] or config['github_oauth_client_enable']) %}
         <div class="d-flex flex-column flex-align-items-center">
             <div>{{lng['oruse']}}:</div>

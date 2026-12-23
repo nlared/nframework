@@ -1,0 +1,21 @@
+{# Agregar una llave de acceso; si hace falta, primero confirma la identidad (variables de nfPasskeyView()). #}
+{% if not confirmed %}
+    <p>{{lng['passkey_confirm_info']}}</p>
+    {% if 'passkey' in confirmMethods %}<div class="mb-2">{{passkeyConfirm|raw}}</div>{% endif %}
+    {% if 'code' in confirmMethods %}
+    <form method="POST" data-nf-webauthn-confirm>
+        <input type="text" name="code" data-role="input" inputmode="numeric" autocomplete="one-time-code"
+            pattern="[0-9 ]{6,7}" maxlength="7" required placeholder="{{lng['twofa_code']}}" data-prepend="<span class='mif-key'></span>" />
+        <button class="button primary mt-2">{{lng['passkey_confirm_continue']}}</button>
+    </form>
+    {% endif %}
+    {% if 'password' in confirmMethods %}
+    <form method="POST" data-nf-webauthn-confirm>
+        <input type="password" name="password" data-role="input" autocomplete="current-password" required
+            placeholder="{{lng['account_password_current']}}" data-prepend="<span class='mif-lock'></span>" />
+        <button class="button primary mt-2">{{lng['passkey_confirm_continue']}}</button>
+    </form>
+    {% endif %}
+{% else %}
+    {{passkeyAdd|raw}}
+{% endif %}

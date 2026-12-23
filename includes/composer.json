@@ -36,7 +36,8 @@
         "phpcfdi/sat-ws-descarga-masiva": "^1.1",
         "phpcfdi/cfdi-expresiones": "^3.3",
         "phpcfdi/sat-estado-cfdi": "^2.0",
-        "anthropic-ai/sdk": "^1.1"
+        "anthropic-ai/sdk": "^1.1",
+        "web-auth/webauthn-lib": "^5.3"
     },
     "require-dev": {
         "laravel/pint": "^1.24",

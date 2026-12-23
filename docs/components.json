@@ -255,6 +255,12 @@
                     "description": "nfSSE: Server-Sent Events para tableros en vivo sin polling ni WebSockets."
                 },
                 {
+                    "file": "passkeys.php",
+                    "title": "Llaves de acceso (passkeys)",
+                    "icon": "mif-key",
+                    "description": "WebAuthn/FIDO2: entrar con huella, rostro, PIN o llave física, y usarla como segundo paso (nfWebAuthn)."
+                },
+                {
                     "file": "push.php",
                     "title": "Notificaciones push",
                     "icon": "mif-bell",
@@ -674,6 +680,13 @@
             "category": "backend",
             "doc": "sse.php",
             "summary": "Server-Sent Events: empuja datos al navegador por una conexión abierta (EventSource)."
+        },
+        {
+            "class": "nfWebAuthn",
+            "file": "includes/class.nfWebAuthn.php",
+            "category": "backend",
+            "doc": "passkeys.php",
+            "summary": "Llaves de acceso (passkeys, WebAuthn): entrar sin contraseña y segundo factor."
         },
         {
             "class": "nfPush",

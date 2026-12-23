@@ -249,6 +249,7 @@ $homepagetype = new inputradios(['dataset' => &$dataset, 'field' => 'homepagetyp
 $email = new inputText(siteTextOptions('email', ['dataset' => &$dataset, 'pattern' => SITE_EMAIL_PATTERN, 'tags' => ['inputmode' => 'email'], 'caption' => 'Correo del webmaster (opcional):', 'placeholder' => 'webmaster@ejemplo.com']));
 $canregister = new inputcheckbox(['dataset' => &$dataset, 'field' => 'canregister', 'caption' => 'Permitir que los visitantes creen su propia cuenta']);
 $twofarequired = new inputcheckbox(['dataset' => &$dataset, 'field' => 'twofa_required', 'caption' => 'Requerir la verificación en dos pasos (2FA) a todos los usuarios']);
+$webauthn = new inputcheckbox(['dataset' => &$dataset, 'field' => 'webauthn', 'caption' => 'Permitir llaves de acceso (passkeys): huella, rostro, PIN o llave física']);
 $passwordmask = new inputText(siteTextOptions('passwordmask', ['dataset' => &$dataset, 'caption' => 'Expresión regular para contraseñas:', 'default' => '/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,}$/', 'required' => true]));
 
 /* ---------- Correo saliente (SMTP) ---------- */
@@ -458,6 +459,9 @@ JS, 'ready');
 			</div>
 			<div class="row">
 				<div class="cell"><?= $twofarequired ?><?= siteHelp('Quien no la tenga activa no podrá usar el sitio hasta escanear un código QR con una app de autenticación (<code>/account/twofa-setup</code>); aplica también a las sesiones abiertas y a usted mismo en la siguiente página que abra. Para exigirla solo a algunos usuarios, márquela en Admin → Usuarios.') ?></div>
+			</div>
+			<div class="row">
+				<div class="cell"><?= $webauthn ?><?= siteHelp('Cada usuario registra las suyas en <code>/account/security</code> y entra sin contraseña; cumplen el 2FA obligatorio. Requiere HTTPS y la <b>URL pública</b> de arriba: las llaves quedan ligadas a ese dominio (' . (nfWebAuthn::rpId() !== '' ? '<code>' . htmlspecialchars(nfWebAuthn::rpId()) . '</code>' : '<b>falta configurarla</b>') . ') y dejan de servir si cambia.' . (class_exists(\Webauthn\CredentialRecord::class) ? '' : ' <b>Falta la librería: ejecute Composer → Install en Actualizar framework.</b>')) ?></div>
 			</div>
 			<div class="row">
 				<div class="cell"><?= $passwordmask ?><?= siteHelp('Expresión regular PHP con delimitadores. Ejemplo: <code>/^(?=.*[A-Za-z])(?=.*\d).{' . NF_PASSWORD_MIN_LENGTH . ',}$/</code> exige letras, números y al menos ' . NF_PASSWORD_MIN_LENGTH . ' caracteres.') ?></div>

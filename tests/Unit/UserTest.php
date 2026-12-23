@@ -178,6 +178,8 @@ class UserTest extends TestCase
         $this->assertTrue(User::twofaPendingFor(false, ['twofa_required' => true]));
         $this->assertFalse(User::twofaPendingFor(true, ['twofa_required' => true, 'twofa_secret' => 'JBSWY3DPEHPK3PXP']));
         $this->assertFalse(User::twofaPendingFor(false, ['twofa_required' => false]));
+        // Una llave de acceso también cumple el requisito.
+        $this->assertFalse(User::twofaPendingFor(true, ['twofa_required' => true], true));
     }
 
     public function testTwofaPendingUsesSiteConfigAndIgnoresGuests(): void
@@ -259,7 +261,7 @@ class UserTest extends TestCase
 
     public function testTwofaExemptPath(): void
     {
-        foreach (['/account/twofa-setup', '/account/logout', '/main.js', '/images/resize/x.png'] as $path) {
+        foreach (['/account/twofa-setup', '/account/webauthn', '/account/logout', '/main.js', '/images/resize/x.png'] as $path) {
             $this->assertTrue(User::twofaExemptPath($path), $path);
         }
         foreach (['/', '/admin/', '/account/profile', '/account/twofa-setup/x', '/nframework/uploadfile.php'] as $path) {
@@ -284,7 +286,7 @@ class UserTest extends TestCase
             nfTwofaChallenge('507f1f77bcf86cd799439011');
             $this->assertSame('507f1f77bcf86cd799439011', $_SESSION['user']);
             $this->assertArrayNotHasKey('tmp_user', $_SESSION);
-            $this->assertSame(['twofa_secret' => 1], $m->collections['users']->calls[0][1][1]['projection']);
+            $this->assertSame(['twofa_secret' => 1, 'passkeys' => 1], $m->collections['users']->calls[0][1][1]['projection']);
 
             nfTwofaChallenge('no-es-id');
             $this->assertCount(1, $m->collections['users']->calls);

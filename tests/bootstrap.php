@@ -32,6 +32,7 @@ require_once __DIR__ . '/../includes/class.nfTableSchema.php';
 require_once __DIR__ . '/../includes/class.nfUpgrader.php';
 require_once __DIR__ . '/../includes/class.nfIndexes.php';
 require_once __DIR__ . '/../includes/class.JobDashboard.php';
+require_once __DIR__ . '/../includes/class.nfWebAuthn.php';
 
 // Copias de toMongoId()/toMongoIds() de include.php (que no se carga en los tests: conecta a MongoDB).
 if (!function_exists('toMongoId')) {
