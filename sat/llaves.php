@@ -7,7 +7,7 @@
  * privada nunca sale del navegador; al servidor solo llega el certificado (/sat/upload.php) para que
  * /sat/validate.php pueda verificar el inicio de sesión.
  */
-require 'include.php';
+require_once 'include.php';
 $noobfuscate=true;
 $nframework->usecommon=true;
 $nframework->metas['title']='Mis llaves del SAT';
