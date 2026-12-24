@@ -16,7 +16,7 @@ use PhpCfdi\SatWsDescargaMasiva\Services\Download\DownloadResult;
 
 
 
-require 'include.php';
+require_once 'include.php';
 $dataset = new dataset(
 	[
 		'collection' => $m->{$config['sitedb']}->exampledata,

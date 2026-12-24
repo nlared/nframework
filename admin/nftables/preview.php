@@ -1,5 +1,5 @@
 <?php
-require 'include.php';
+require_once 'include.php';
 requireGroup('admins');
 $tabla = isValidObjectId($_GET['_id'] ?? null) ? $m->{$config['sitedb']}->nftables->findOne([
     '_id' => tomongoid($_GET['_id'])

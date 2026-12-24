@@ -1,6 +1,6 @@
 <?php 
 
-require 'include.php';
+require_once 'include.php';
 requireGroup('admins');
 
 foreach($m->{$config['sitedb']}->usersgroups->find() as $d){

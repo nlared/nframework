@@ -8,7 +8,7 @@
  * Released under the MIT license
  */
 define('VERSION', '0.2.4');
-require 'include.php';
+require_once 'include.php';
 // Ejecuta comandos arbitrarios en el servidor: solo para desarrolladores y solo si el sitio
 // lo habilita explícitamente con $config['enable_web_terminal'] = true.
 if (empty($config['enable_web_terminal']) || !$user->in('developers')) {

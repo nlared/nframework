@@ -1,5 +1,5 @@
 <?php
-require 'include.php';
+require_once 'include.php';
 //Default Configuration
 $CONFIG = '{"lang":"'.$nframework->langshort.'","error_reporting":true,"show_hidden":false,"hide_Cols":false,"theme":"light"}';
 $developermode=true;

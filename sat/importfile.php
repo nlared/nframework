@@ -8,7 +8,7 @@ $isDirectCli = (PHP_SAPI === 'cli' || PHP_SAPI === 'phpdbg')
     && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__;
 
 if ($isDirectCli) {
-    require 'include.php';
+    require_once 'include.php';
     if (isset($argv[1])) {
         $file = $argv[1];
     } else {

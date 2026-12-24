@@ -11,7 +11,7 @@ $archivos=[
 ];
 
 
-require 'include.php';
+require_once 'include.php';
 $developermode=true;
 ini_set('memory_limit','10240M');
 set_time_limit(0);

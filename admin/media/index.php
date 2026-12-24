@@ -1,5 +1,5 @@
 <?php
-require 'include.php';
+require_once 'include.php';
 requireGroup('admins');
 $nframework->usecommon=True;
 ?>
