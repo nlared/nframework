@@ -1,75 +1,52 @@
-name: PHPUnit Tests
+name: Tests
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [master]
   pull_request:
-    branches: [ main, develop ]
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
-    
     strategy:
+      fail-fast: false
       matrix:
-        php-version: ['8.0', '8.1', '8.2']
-    
-    services:
-      mongodb:
-        image: mongo:6.0
-        ports:
-          - 27017:27017
-        options: >-
-          --health-cmd "mongosh --eval 'db.runCommand({ ping: 1 })'"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+        php-version: ['8.4', '8.5']   # PHPUnit 13 requires PHP 8.4+
 
     steps:
-    - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
-    - name: Setup PHP
-      uses: shivammathur/setup-php@v2
-      with:
-        php-version: ${{ matrix.php-version }}
-        extensions: mongodb, mbstring, json, openssl, gd
-        coverage: xdebug
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          extensions: mongodb, intl, gd, curl, zip, mbstring, openssl, dom, simplexml, xml, xmlreader, xmlwriter, xsl, pdo_sqlite, imagick, soap, sodium, gmp, pcntl
+          coverage: none
+          tools: composer:v2
 
-    - name: Validate composer.json and composer.lock
-      run: cd includes && composer validate --strict
+      # composer.lock is not versioned: the cache key depends on composer.json.
+      - name: Cache Composer downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ matrix.php-version }}-${{ hashFiles('includes/composer.json') }}
+          restore-keys: composer-${{ matrix.php-version }}-
 
-    - name: Cache Composer packages
-      id: composer-cache
-      uses: actions/cache@v3
-      with:
-        path: includes/vendor
-        key: ${{ runner.os }}-php-${{ matrix.php-version }}-${{ hashFiles('**/composer.lock') }}
-        restore-keys: |
-          ${{ runner.os }}-php-${{ matrix.php-version }}-
+      - name: Validate composer.json
+        working-directory: includes
+        run: composer validate --no-check-publish
 
-    - name: Install dependencies
-      run: cd includes && composer install --prefer-dist --no-progress
+      - name: Install dependencies
+        working-directory: includes
+        run: composer install --prefer-dist --no-progress --ignore-platform-reqs
 
-    - name: Run test suite
-      run: ./run-tests.sh
+      - name: Run tests
+        run: ./run-tests.sh
 
-    - name: Run unit tests with coverage
-      if: matrix.php-version == '8.1'
-      run: ./includes/vendor/bin/phpunit --testsuite Unit --coverage-clover coverage.xml
-
-    - name: Upload coverage to Codecov
-      if: matrix.php-version == '8.1'
-      uses: codecov/codecov-action@v3
-      with:
-        files: ./coverage.xml
-        flags: unittests
-        name: codecov-umbrella
-
-    - name: Archive test results
-      if: always()
-      uses: actions/upload-artifact@v3
-      with:
-        name: test-results-php-${{ matrix.php-version }}
-        path: |
-          coverage/
-          .phpunit.result.cache
+      - name: Static analysis
+        run: ./includes/vendor/bin/phpstan analyse --memory-limit=2G --no-progress
