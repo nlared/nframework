@@ -19,7 +19,7 @@ jobs:
         php-version: ['8.4', '8.5']   # PHPUnit 13 requires PHP 8.4+
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -31,7 +31,7 @@ jobs:
 
       # composer.lock is not versioned: the cache key depends on composer.json.
       - name: Cache Composer downloads
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.cache/composer
           key: composer-${{ matrix.php-version }}-${{ hashFiles('includes/composer.json') }}
@@ -47,6 +47,10 @@ jobs:
 
       - name: Run tests
         run: ./run-tests.sh
+
+      # config.php is not versioned and PHPStan checks that required files exist.
+      - name: Create a sample config.php
+        run: cp includes/config.example.php includes/config.php
 
       - name: Static analysis
         run: ./includes/vendor/bin/phpstan analyse --memory-limit=2G --no-progress

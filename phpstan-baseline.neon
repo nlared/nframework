@@ -301,12 +301,6 @@ parameters:
 			path: includes/include.php
 
 		-
-			message: '#^Variable \$argv might not be defined\.$#'
-			identifier: variable.undefined
-			count: 2
-			path: includes/job_worker.php
-
-		-
 			message: '#^Variable \$config might not be defined\.$#'
 			identifier: variable.undefined
 			count: 4
@@ -317,18 +311,6 @@ parameters:
 			identifier: variable.undefined
 			count: 4
 			path: includes/job_worker.php
-
-		-
-			message: '#^Variable \$argc might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
-			path: includes/listblocks.php
-
-		-
-			message: '#^Variable \$argv might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
-			path: includes/listblocks.php
 
 		-
 			message: '#^Variable \$config might not be defined\.$#'

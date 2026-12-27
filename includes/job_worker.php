@@ -17,10 +17,11 @@ if (PHP_SAPI !== 'cli') {
  */
 require 'include.php';
 
-$nfWorkerArgs = array_values(array_filter(array_slice($argv, 1), fn ($a) => !str_starts_with($a, '--')));
+$nfArgv = $_SERVER['argv'] ?? [];
+$nfWorkerArgs = array_values(array_filter(array_slice($nfArgv, 1), fn ($a) => !str_starts_with($a, '--')));
 $queue = $nfWorkerArgs[0] ?? 'default';
 $timeout = max(1, (int) ($nfWorkerArgs[1] ?? 5));
-$once = in_array('--once', $argv, true);
+$once = in_array('--once', $nfArgv, true);
 
 while (true) {
     // El vencido de mayor prioridad; a igual prioridad, el que venció antes (Job::claimQuery()).

@@ -14,7 +14,7 @@ if (!defined('STDIN') || !is_resource(STDIN)) {
     exit('This script must be run from command line');
 }
 
-$_SERVER['HTTP_HOST'] = $argc > 1 ? $argv[1] : 'localhost';
+$_SERVER['HTTP_HOST'] = $_SERVER['argv'][1] ?? 'localhost';
 require 'vendor/autoload.php';
 require 'config.php';
 $m = new MongoDB\Client($config['mongo_connection_string']);
