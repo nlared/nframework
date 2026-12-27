@@ -1,6 +1,7 @@
 # SAT XMLS Examples
 
-These examples use classes generated in `sat/classes` and produce XML output.
+Examples 01–06 build or read XML with the classes generated in `sat/classes`; 07–09 use the tax tables in
+`sat/tablas.php`.
 
 ## Files
 
@@ -34,4 +35,11 @@ php sat/examples/09_tablas_vigencias.php
 php sat/examples/09_tablas_vigencias.php 2024-02-15
 ```
 
-Each command prints XML to stdout.
+Examples 01–05 print XML to stdout, 06 prints the parsed fields and the rebuilt XML, and 07–09 print the calculation.
+
+Notes:
+
+- The XML is not sealed or stamped. To stamp a sealed CFDI see the PAC clients in `sat/pacs/` (`detecno.php`,
+  `tredicom.php`).
+- `sat/tablas.php` also reads the site's `prestaciones` collection through `$m` and `$config`. Run from the command
+  line without `include.php`, 07–09 print PHP warnings about those variables and use the built-in tables.

@@ -1,175 +1,52 @@
-# Unit Testing Setup - Summary
+# Testing setup
 
-## What Was Added
+How to prepare an environment to run the tests. What each test covers and how to write new ones is in
+[tests/README.md](tests/README.md).
 
-A complete PHPUnit testing infrastructure has been added to the nframework project.
+## Requirements
 
-## Files Created
+- PHP **8.4+** (PHPUnit 13), with the framework's extensions, including `mongodb`: the tests use its BSON types.
+- No MongoDB server: `tests/bootstrap.php` sets `$m = null` and a minimal `$config`.
+- Xdebug or PCOV, only for the coverage report.
 
-### Configuration Files
-1. **phpunit.xml** - PHPUnit configuration file
-   - Defines test suites (Unit and Feature)
-   - Configures code coverage
-   - Sets up bootstrap file
+## Install
 
-2. **.gitignore** (updated) - Added PHPUnit artifacts to ignore list
-   - `.phpunit.cache/`
-   - `coverage/`
-   - `.phpunit.result.cache`
+PHPUnit, Pint and PHPStan are development dependencies of `includes/composer.json`:
 
-3. **includes/composer.json** (updated) - Added PHPUnit dependency
-   - `phpunit/phpunit: ^10.0` in require-dev section
-
-### Test Files
-
-#### Bootstrap
-- **tests/bootstrap.php** - Test initialization and setup
-
-#### Unit Tests
-- **tests/Unit/FunctionsTest.php** - Tests for utility functions
-  - `assignArrayByPath()`
-  - `remove_trailing_separator()`
-  - `array_diff_recursive()`
-  - `ifset()`
-  - `unsetNestedKey()`
-  - `buildMetroMenu()`
-
-- **tests/Unit/BaseClassTest.php** - Tests for Base classes
-  - `Base` class constructor and properties
-  - `booltotag()`, `strtotag()`, `icontotag()` helper functions
-
-- **tests/Unit/UserTest.php** - Tests for User authentication
-  - `User::can()` permission checking (various formats)
-  - `User::data()` data retrieval
-  - `User::gravatar()` avatar URL generation
-  - Placeholder tests for integration testing
-
-- **tests/Unit/ComponentsTest.php** - Tests for framework components
-  - Placeholder tests for XMLS, Notifications, BreadCrumbs, Table classes
-
-#### Feature Tests
-- **tests/Feature/RequestSecurityTest.php** - CSRF origin check and safe redirects
-  - Placeholder tests for Router, File Upload, Authentication
-
-### Documentation
-- **tests/README.md** - Comprehensive testing documentation
-  - How to run tests
-  - Test structure
-  - Writing tests guidelines
-  - Troubleshooting
-
-### Scripts
-- **run-tests.sh** - Convenient test runner script
-  - Supports: `./run-tests.sh`, `./run-tests.sh unit`, `./run-tests.sh feature`, `./run-tests.sh coverage`
-
-### CI/CD
-- **.github/workflows/tests.yml** - GitHub Actions workflow
-  - Runs tests on PHP 8.0, 8.1, 8.2
-  - Sets up MongoDB service
-  - Generates coverage reports
-  - Uploads to Codecov
-
-### Updated Files
-- **README.md** - Added testing section with examples
-
-## Test Coverage
-
-### Currently Tested (with actual test cases)
-✅ Utility functions in `functions.php`:
-  - Array manipulation functions
-  - Path handling
-  - Menu building
-
-✅ Helper functions in `class.Base.php`:
-  - Tag generation functions
-  - Base class construction
-
-✅ User class functionality:
-  - Permission checking
-  - Data access methods
-  - Avatar generation
-
-### Marked for Future Implementation
-⚠️ Tests requiring MongoDB setup:
-  - User authentication flow
-  - Database operations
-  - User group membership
-
-⚠️ Tests requiring additional setup:
-  - Router functionality
-  - File upload system
-  - XMLS parsing
-  - Table/TableF classes
-  - UI components
-
-## How to Use
-
-### Install Dependencies
 ```bash
-cd /home/quique/Documentos/gitkraken/nframework/includes
-composer install
+cd includes
+php composer.phar install --ignore-platform-reqs   # without --no-dev
+cd ..
 ```
 
-### Run All Tests
+## Run
+
 ```bash
-cd /home/quique/Documentos/gitkraken/nframework
-./run-tests.sh
+./run-tests.sh             # all tests
+./run-tests.sh unit        # tests/Unit
+./run-tests.sh feature     # tests/Feature
+./run-tests.sh coverage    # HTML report in coverage/ (needs Xdebug or PCOV)
 ```
 
-### Run Specific Test Suites
+## Other checks
+
 ```bash
-./run-tests.sh unit      # Only unit tests
-./run-tests.sh feature   # Only feature tests
-./run-tests.sh coverage  # With HTML coverage report
+./includes/vendor/bin/phpstan analyse --memory-limit=2G   # static analysis of includes/
+./includes/vendor/bin/pint --test                         # code style, without changing files
 ```
 
-### Run PHPUnit Directly
-```bash
-./includes/vendor/bin/phpunit
-./includes/vendor/bin/phpunit --testsuite Unit
-./includes/vendor/bin/phpunit tests/Unit/FunctionsTest.php
-```
+## Continuous integration
 
-## Next Steps
+GitHub Actions ([tests.yml](.github/workflows/tests.yml)) runs all tests and PHPStan on PHP 8.4 and 8.5 for every push
+or pull request to `master`. It can also be started by hand from the Actions tab.
 
-1. **Install PHPUnit**: Run `composer install` in the `includes/` directory
+## Configuration files
 
-2. **Run Initial Tests**: Execute `./run-tests.sh` to verify setup
-
-3. **Add MongoDB Tests**: 
-   - Set up test MongoDB instance
-   - Update `tests/bootstrap.php` with connection details
-   - Implement marked incomplete tests
-
-4. **Expand Coverage**:
-   - Add tests for remaining classes
-   - Test input components
-   - Test router functionality
-   - Test file upload handlers
-
-5. **CI/CD Integration**:
-   - Push to GitHub to trigger automated tests
-   - Set up Codecov for coverage tracking
-   - Add badges to README
-
-## Test Statistics
-
-- **Total Test Files**: 4 unit + 1 feature = 5 files
-- **Test Methods**: ~20 implemented test methods
-- **Incomplete Tests**: ~10 (marked for future implementation)
-- **Code Coverage**: Run `./run-tests.sh coverage` to see detailed report
-
-## Benefits
-
-✅ Automated testing infrastructure in place
-✅ Easy to run tests with simple commands
-✅ CI/CD ready with GitHub Actions
-✅ Good foundation for TDD workflow
-✅ Documentation for writing more tests
-✅ Coverage reporting configured
-
----
-
-**Status**: ✅ Complete and ready to use
-
-Run `./run-tests.sh` after installing dependencies to verify everything works!
+| File | Purpose |
+|---|---|
+| `phpunit.xml` | Test suites (`Unit`, `Feature`), bootstrap and coverage sources |
+| `tests/bootstrap.php` | Loads Composer and the framework classes, with a simulated `$config` and `$m` |
+| `phpstan.neon.dist` | PHPStan level and paths |
+| `phpstan-baseline.neon` | Known PHPStan errors; fix errors instead of adding them here |
+| `.github/workflows/tests.yml` | Continuous integration |
+| `run-tests.sh` | Shortcut for the commands above |

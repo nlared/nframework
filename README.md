@@ -3,42 +3,93 @@
 <a href="https://deepwiki.com/nlared/nframework"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
 
 PHP framework for building MongoDB-backed web applications quickly: plain PHP pages, form components bound
-to MongoDB documents, AJAX forms, server-side DataTables, user accounts with 2FA, an admin panel, and
-helpers for Excel/Word/PDF exports, images, background jobs and Mexican SAT (CFDI / e.firma) integration.
+to MongoDB documents, AJAX forms, server-side DataTables, user accounts with 2FA and passkeys, a REST API layer,
+push notifications, AI providers, an admin panel, and Mexican SAT (CFDI / e.firma) integration.
+
+[Features](#features) · [Requirements](#requirements) · [Installation](#installation) ·
+[Quick start](#quick-start) · [Project structure](#project-structure) · [Testing](#testing) ·
+[AI assistants](#working-with-ai-assistants) · [Upgrading](#upgrading)
 
 ## Features
 
-- **Page model without boilerplate** – a page is a `.php` file that does `require 'include.php';`. The
-  framework provides the MongoDB client, configuration, session, current user, layout and AJAX JSON responses.
-- **Form components** – `inputText`, `inputNumber`, `inputDate`, `inputDateTime`, `Select` (with AJAX search),
-  `inputCheckBox(s)`, `inputRadios`, `inputMCE` (TinyMCE), `inputFile(s)`, `Signature_pad`, `mapmarker`,
-  `inputaddress`… rendered with Metro UI 5.
-- **Databinding** – `dataset` maps a MongoDB document to a form; `$dataset->save()` validates and stores
-  the posted values with the right BSON types. `embededArray` edits arrays inside a document.
-- **Tables** – `Table` (DataTables) with in-memory data or server-side paging/search over a collection or
-  aggregation pipeline (`$table->Ajax([...])`).
-- **Users and permissions** – login, sign-up with e-mail activation, password reset, TOTP 2FA, API tokens,
-  Google / Facebook / Microsoft login, groups (`$user->in()`), permissions (`$user->can()`), `requireGroup()`.
-- **Security by default** – origin-based CSRF check on every write request, CSRF tokens in forms,
-  hardened session cookies, trusted-proxy aware client IP, IP/host/path blacklists, rate limiting,
-  Mongo-injection helpers, safe redirects.
-- **Routing** – `.php` files are served directly; everything else goes through `router.php`
-  ([Mezon Router](https://github.com/alexdodonov/mezon-router)): built-in routes, CMS pages created in the
-  admin panel, and your own routes in `crouter.php`.
-- **Admin panel** (`/admin/`) – site settings, security rules, users and groups, pages, menus, themes,
-  media and file manager, admin tables (`nftables`), statistics, error log, workers, SAT certificates,
-  Git/Composer updates and a system diagnostic.
-- **Exports** – Excel (PhpSpreadsheet), Word (PhpWord), PDF (Dompdf or LibreOffice/unoconv), Word templates.
-- **Images** – resize, WebP conversion and PDF pages as images through built-in routes (Intervention Image v4).
-- **Background work** – `bgprocess` for long shell commands and a MongoDB job queue (`Job` + `job_worker.php`).
-- **AI providers** – `nfAI` calls the models configured in *Admin → AI* (Anthropic through the official SDK;
-  OpenAI, Gemini, Ollama, LM Studio, vLLM, OpenRouter… over HTTP): JSON answers validated against a schema
-  (`nfAI::json()`) or free text (`nfAI::text()`), the model chosen per call (`'provider:model'`), reasoning effort,
-  and image/PDF attachments. `TablefIA` turns natural-language questions into MongoDB pipelines. API keys are
-  stored encrypted.
-- **i18n** – `es-MX` and `en-US` texts selected from the browser language.
-- **Caching** – local file cache for config, rules, pages and menus (`nfCacheRemember()`), compiled Twig
-  templates, and HTTP caching helpers (`serveFile()`, `serveContent()`, `testcache()`).
+Each item links to its page in [`docs/`](docs/), which shows the result next to the code (in Spanish; open
+`/docs/` on a development site to run it).
+
+### Pages, forms and data
+
+- **Pages without boilerplate** – a page is a `.php` file that does `require 'include.php';`. The framework
+  provides the MongoDB client, configuration, session, current user, layout and AJAX JSON responses
+  ([intro](docs/intro.php)).
+- **Form components** ([inputs](docs/inputs.php)) – text, numbers, [dates](docs/datetime.php), colors, ratings,
+  checkboxes, radios and rich text (TinyMCE), rendered with Metro UI 5; `Select` with
+  [server-side search](docs/inputsajax.php) and text inputs with [suggestions](docs/autocomplete.php).
+- **Files and signatures** – [uploads](docs/files.php) with preview, limits and server-side events, optional
+  [ClamAV scanning](docs/clamav.php), and handwritten [signatures](docs/signature.php).
+- **Maps** – addresses with a map and INEGI DENUE suggestions ([example](docs/inegi.php)), markers, and
+  [geofences and routes](docs/mapshape.php) stored as GeoJSON.
+- **Databinding** – `dataset` maps a [MongoDB document](docs/databinding.php) to a form; `$dataset->save()`
+  validates and stores the values with the [right BSON types](docs/mongoformats.php). `embededArray` edits
+  [arrays inside a document](docs/arraylist.php), `datasetpdo` binds the same controls to
+  [MySQL, PostgreSQL or SQLite](docs/datasetpdo.php), and `nfTransaction()` wraps saves in a transaction.
+- **Tables** – `Table` (DataTables) with [in-memory data](docs/datatable.php) or
+  [server-side paging and search](docs/datatableajax.php) over a collection or pipeline; `TableF` adds a
+  [visual filter builder](docs/tablef.php) with CSV/Excel export.
+- **Admin tables** (`nftables`) – list, create, edit and import a collection [without writing code](docs/nftables.php).
+- **Interface** – [dialogs](docs/dialog.php), [notifications, breadcrumbs, light/dark theme](docs/ui.php) and an
+  [`.xlsx` editor](docs/xspreadsheet.php) in the browser.
+
+### Users and security
+
+- **Accounts** ([users](docs/user.php)) – login, sign-up with e-mail activation, password reset, Google / Facebook /
+  Microsoft login, session management, groups (`$user->in()`), permissions (`$user->can()`) and `requireGroup()`.
+- **Two-step verification and passkeys** – TOTP codes, and [WebAuthn passkeys](docs/passkeys.php) for signing in
+  without a password or as the second step.
+- **Security by default** ([security](docs/security.php)) – origin-based CSRF check on every write request, CSRF
+  tokens in forms, hardened session cookies, trusted-proxy aware client IP, IP/host/path blacklists, rate limiting,
+  Mongo-injection helpers and safe redirects.
+
+### Backend
+
+- **Routing** ([routes](docs/routes.php)) – `.php` files are served directly; everything else goes through
+  `router.php` ([Mezon Router](https://github.com/alexdodonov/mezon-router)): built-in routes, CMS pages, and your own
+  routes in `crouter.php`.
+- **REST API** ([api](docs/api.php)) – `nfApi`: versioned JSON routes with per-user Bearer tokens, scopes, rate limits,
+  pagination and uniform responses.
+- **Background work** – a MongoDB [job queue](docs/jobs.php) with priorities and retries, and `bgprocess` for
+  [long shell commands](docs/backgroundps.php).
+- **Real time** – [Server-Sent Events](docs/sse.php) (`nfSSE`) for live dashboards.
+- **Push notifications** ([push](docs/push.php)) – Web Push to every device of a user, including the installed PWA,
+  sent from code, from a queue or from the admin panel.
+- **AI providers** ([ai](docs/ai.php)) – `nfAI` calls the models configured in *Admin → AI* (Anthropic through the
+  official SDK; OpenAI, Gemini, Ollama, LM Studio, vLLM, OpenRouter… over HTTP): schema-based JSON or free text, model
+  and reasoning effort per call, image/PDF attachments, encrypted API keys. `TablefIA` turns
+  [natural-language questions](docs/tablefia.php) into validated MongoDB pipelines.
+- **Exports** ([exports](docs/exports.php)) – Excel (PhpSpreadsheet), Word (PhpWord) and Word templates, PDF (Dompdf or
+  LibreOffice/unoconv).
+- **Images** ([images](docs/images.php)) – resize, AVIF or WebP depending on the browser, and PDF pages as images.
+- **Mail, cache and languages** – [`nfMailer()`](docs/mail.php), local and HTTP [caching](docs/cache.php), and
+  `es-MX` / `en-US` [texts](docs/i18n.php) selected from the browser language.
+
+### Mexican SAT
+
+- **e.firma and CSD** ([efirma](docs/efirma.php)) – register and sign with keys kept in the browser or encrypted on
+  the server.
+- **CFDI** – PHP classes generated from the SAT schemas (CFDI 4.0, Carta Porte 3.1, Pagos 2.0, Nómina 1.2 and other
+  complements) to build and read XML, and import of XML/ZIP files into MongoDB
+  ([examples](sat/examples/README.md)).
+- **Stamping** – clients for the Detecno and Tredicom T Manager PACs ([`sat/pacs/`](sat/pacs/)).
+- **Payroll tables** – ISR, subsidy and IMSS calculations by year ([`sat/tablas.php`](sat/tablas.php)).
+
+### Administration
+
+- **Admin panel** (`/admin/`) – site settings and sign-in providers, security rules, users and groups,
+  [pages and menus](docs/cms.php), themes, files, admin tables, push notifications, AI providers, antivirus, SAT
+  certificates, traffic statistics, error log, workers and a system diagnostic.
+- **Updates and migrations** ([upgrades](docs/upgrades.php)) – update the framework or the site's own repository from
+  the panel (pull, commit, push, Composer), with versioned database migrations per site and a check of site code
+  affected by changes.
+- **Multisite** ([install](docs/install.php)) – one copy of the framework can serve several domains, each with its own
+  document root and database.
 
 ## Requirements
 
@@ -255,6 +306,21 @@ $router->addRoute('/api/products/[s:id]', function (string $route, array $p) {
 Resolution order: existing `.php` file → built-in routes (`nframework/router.php`) → pages from
 Admin → Pages → `crouter.php` → page `_404`.
 
+For JSON APIs use `nfApi` instead: it authenticates with a Bearer token (created by each user in
+`/account/apitokens`), checks the scope and converts MongoDB types.
+
+```php
+$api = new nfApi('v1');
+$api->get('/products/[s:id]', function (array $p) {      // GET /api/v1/products/<id>
+    global $m, $config;
+    if (!isValidObjectId($p['id'])) {
+        throw new nfApiException(400, 'invalid_id', 'Invalid id.');
+    }
+    return $m->{$config['sitedb']}->products->findOne(['_id' => toMongoId($p['id'])])
+        ?? throw new nfApiException(404, 'not_found', 'Not found.');
+}, ['scope' => 'products:read']);
+```
+
 ### Background jobs
 
 ```php
@@ -313,7 +379,8 @@ message. See `docs/ai.php`.
 │   ├── class.Base.php       # Form components, dataset, datasetpdo, Icon, TreeView
 │   ├── class.User.php       # Users, groups and permissions
 │   ├── class.Table.php      # DataTables (local and server-side)
-│   ├── class.*.php          # Dialog, Javas, Job, bgprocess, embededArray, XMLS, Sidebar...
+│   ├── class.nf*.php        # nfApi, nfAI, nfPush, nfSSE, nfWebAuthn, nfTableSchema, nfUpgrader...
+│   ├── class.*.php          # Dialog, Javas, Job, bgprocess, embededArray, Efirma, XMLS, Sidebar...
 │   ├── i18n/                # es-MX / en-US texts and legal templates
 │   ├── job_worker.php       # Job queue worker (CLI)
 │   ├── config.example.php   # Configuration reference (copy to config.php, not versioned)
@@ -322,9 +389,13 @@ message. See `docs/ai.php`.
 ├── nframework/           # Built-in endpoints: router, uploads, datatable, OAuth, Twig templates, installer
 ├── admin/                # Admin panel
 ├── docs/                 # Live documentation and examples
-├── sat/                  # SAT (CFDI, e.firma, XSD) utilities
+├── sat/                  # SAT: CFDI classes and import, e.firma, PAC clients, XSD, tax tables
+├── upgrades/             # Database migrations applied once per site
 ├── src/, stubs/          # Laravel package: artisan generators
-└── tests/                # PHPUnit test suite
+├── tests/                # PHPUnit test suite
+├── AGENTS.md, llms.txt   # Context and index for AI assistants
+├── UPGRADING.md          # Changes that affect existing sites
+└── VERSION               # Framework version (same as the git tag)
 ```
 
 ## Laravel artisan generators
@@ -349,9 +420,11 @@ They generate nframework pages from [`stubs/`](stubs/) (`make:databingajax` is k
 ./includes/vendor/bin/phpunit tests/Unit/FunctionsTest.php
 ```
 
-The tests do not need a MongoDB server. See [tests/README.md](tests/README.md).
+The tests do not need a MongoDB server. GitHub Actions runs them, and PHPStan, on every push or pull request to
+`master`. See [TESTING_SETUP.md](TESTING_SETUP.md) and [tests/README.md](tests/README.md).
 
-Code style: `./includes/vendor/bin/pint`.
+Code style: `./includes/vendor/bin/pint`. Static analysis of `includes/`:
+`./includes/vendor/bin/phpstan analyse --memory-limit=2G`.
 
 ## Working with AI assistants
 
@@ -374,14 +447,24 @@ every component (class, source file, category, example page) — `docs/` builds 
 ## Upgrading
 
 Behavior changes that affect sites built on nframework are listed in [UPGRADING.md](UPGRADING.md) (in Spanish),
-with what to check in each site.
+with what to check in each site. Update from *Admin → Update framework* (it also applies pending migrations), or
+with git followed by:
+
+```bash
+php nframework/upgrade.php --host=www.example.com --dry-run   # list pending migrations
+php nframework/upgrade.php --host=www.example.com             # apply them
+php nframework/upgrade.php --host=www.example.com --code      # find site code affected by changes
+```
+
+On a multisite server, add `--docroot=...` and run it once per site.
 
 ## Contributing
 
 1. Create a branch from `master`: `git checkout -b feature/my-change`
 2. Add or update the example in `docs/` when you change a component, and register it in `docs/components.json`.
-3. Run `./run-tests.sh`.
-4. Open a pull request.
+3. Note changes that existing sites can notice in `UPGRADING.md`.
+4. Run `./run-tests.sh` and PHPStan.
+5. Open a pull request.
 
 ## License
 
@@ -398,5 +481,7 @@ MIT – see [LICENSE](LICENSE).
 [Dompdf](https://github.com/dompdf/dompdf) ·
 [PHPMailer](https://github.com/PHPMailer/PHPMailer) ·
 [OTPHP](https://github.com/Spomky-Labs/otphp) ·
+[web-push](https://github.com/web-push-libs/web-push-php) ·
+[WebAuthn Framework](https://github.com/web-auth/webauthn-framework) ·
 [Intervention Image](https://image.intervention.io/) ·
 [phpcfdi](https://github.com/phpcfdi)

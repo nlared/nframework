@@ -18,8 +18,9 @@ información sobre la arquitectura y el código está [DeepWiki](https://deepwik
 partir del repositorio; ante una diferencia, mandan el código y `docs/`).
 
 nframework es un framework PHP (sin namespaces, basado en variables globales) para aplicaciones web con
-MongoDB, componentes de formulario Metro UI 5, formularios AJAX, DataTables, usuarios con 2FA, panel de
-administración, exportaciones Excel/Word/PDF, colas de trabajo e integración con el SAT (CFDI / e.firma).
+MongoDB, componentes de formulario Metro UI 5, formularios AJAX, DataTables, usuarios con 2FA y llaves de acceso,
+panel de administración, API REST, notificaciones push, proveedores de IA, exportaciones Excel/Word/PDF, colas de
+trabajo e integración con el SAT (CFDI / e.firma).
 
 **La referencia viva es `docs/`** (abrir `/docs/` en el sitio de desarrollo): cada página muestra el
 resultado junto al código. Antes de usar un componente que no aparece aquí, lea su página en `docs/` y la
@@ -436,7 +437,9 @@ tests/                  PHPUnit: bootstrap.php simula $config y $m = null
 - Los tests son la señal para verificar un cambio: ejecute `./run-tests.sh unit` antes de darlo por terminado y
   corrija lo que falle. Para lógica que toca MongoDB, separe la parte pura en un método estático y pruébela
   (`TablefIA::summarizeSample()`, `fewShotExamples()`), o use las colecciones falsas de
-  `tests/Unit/CoreFixesTest.php` (`FakeMongo`, `FakeCollection`) para revisar qué se envía a la base.
+  `tests/Unit/CoreFixesTest.php` (`FakeMongo`, `FakeCollection`) para revisar qué se envía a la base. Una sola clase
+  de prueba por archivo, con su mismo nombre: PHPUnit ignora las demás (`TestSuiteTest` lo verifica).
+- GitHub Actions (`.github/workflows/tests.yml`) corre los tests y PHPStan en PHP 8.4 y 8.5 con cada push o PR a `master`.
 - Índices van en `nframework/test.php` (instalador idempotente). Cambios a datos que ya existen en los sitios
   (convertir campos, renombrar, rellenar) van en una migración `upgrades/AAAAMMDD_nombre.php` (`nfUpgrader`,
   `docs/upgrades.php`): se aplica una vez por sitio, al actualizar desde Admin o con `php nframework/upgrade.php

@@ -1,6 +1,6 @@
 # nframework
 
-> Framework PHP (sin namespaces, variables globales) para aplicaciones web con MongoDB: componentes de formulario Metro UI 5 con databinding, formularios AJAX con CSRF, DataTables, usuarios con 2FA, panel de administración, exportaciones Excel/Word/PDF, colas de trabajo e integración con el SAT (CFDI, e.firma).
+> Framework PHP (sin namespaces, variables globales) para aplicaciones web con MongoDB: componentes de formulario Metro UI 5 con databinding, formularios AJAX con CSRF, DataTables, usuarios con 2FA y llaves de acceso, panel de administración, API REST, notificaciones push, proveedores de IA, exportaciones Excel/Word/PDF, colas de trabajo e integración con el SAT (CFDI, e.firma).
 
 La documentación de /docs/ es ejecutable: cada página muestra el resultado junto al código PHP que lo produce. Textos, comentarios y documentación están en español.
 
