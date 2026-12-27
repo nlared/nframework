@@ -34,7 +34,7 @@ require_once __DIR__ . '/../includes/class.nfIndexes.php';
 require_once __DIR__ . '/../includes/class.JobDashboard.php';
 require_once __DIR__ . '/../includes/class.nfWebAuthn.php';
 
-// Copias de toMongoId()/toMongoIds() de include.php (que no se carga en los tests: conecta a MongoDB).
+// Copias de toMongoId()/toMongoIds()/mongoToArray() de include.php (que no se carga en los tests: conecta a MongoDB).
 if (!function_exists('toMongoId')) {
     function toMongoId($item): MongoDB\BSON\ObjectId
     {
@@ -45,5 +45,17 @@ if (!function_exists('toMongoIds')) {
     function toMongoIds(array $items): array
     {
         return array_map('toMongoId', $items);
+    }
+}
+if (!function_exists('mongoToArray')) {
+    function mongoToArray($obj)
+    {
+        $m = (array) $obj;
+        foreach ($m as $k => $val) {
+            if ($val instanceof MongoDB\Model\BSONArray) {
+                $m[$k] = mongoToArray($val);
+            }
+        }
+        return $m;
     }
 }
