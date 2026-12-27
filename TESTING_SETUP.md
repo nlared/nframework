@@ -49,4 +49,5 @@ or pull request to `master`. It can also be started by hand from the Actions tab
 | `phpstan.neon.dist` | PHPStan level and paths |
 | `phpstan-baseline.neon` | Known PHPStan errors; fix errors instead of adding them here |
 | `.github/workflows/tests.yml` | Continuous integration |
+| `.github/dependabot.yml` | Pull requests for new versions of Composer packages and GitHub Actions |
 | `run-tests.sh` | Shortcut for the commands above |
