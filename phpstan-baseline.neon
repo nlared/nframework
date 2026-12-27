@@ -145,12 +145,6 @@ parameters:
 			path: includes/class.Job.php
 
 		-
-			message: '#^Variable \$itemsstr might not be defined\.$#'
-			identifier: variable.undefined
-			count: 2
-			path: includes/class.Notifications.php
-
-		-
 			message: '#^Variable \$menuAddCenter might not be defined\.$#'
 			identifier: variable.undefined
 			count: 1

@@ -23,6 +23,7 @@ class Notifications
                                             </div>
                                         </div>';
         } else {
+            $itemsstr = '';
             foreach ($this->items as $item) {
                 $itemsstr .= '				<li class="dropdown-item mb-1">
                                                 <div class="d-flex align-items-start">
