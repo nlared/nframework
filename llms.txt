@@ -48,6 +48,7 @@ La documentación de /docs/ es ejecutable: cada página muestra el resultado jun
 - [Diálogos](/docs/dialog.php): Dialog: ventanas modales con formulario.
 - [JavaScript ($javas)](/docs/javas.php): Agregar JavaScript a la página desde PHP.
 - [Notificaciones y utilidades](/docs/ui.php): notify(), speak(), BreadCrumbs, ThemeSwitcher y CSS/JS por página.
+- [Texto a voz](/docs/speech.php): speak() y nfSpeech: leer texto con las voces del navegador, desde PHP, JavaScript o un botón.
 - [Hoja de cálculo](/docs/xspreadsheet.php): xspreadsheet: ver y editar un .xlsx en el navegador.
 
 ## Backend

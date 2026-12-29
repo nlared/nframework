@@ -64,7 +64,7 @@ PHP) ?>
 	<table class="table striped compact">
 		<tbody>
 			<tr><td><code>toast(texto)</code></td><td>Aviso breve de Metro UI. Desde PHP: <code>notify('', $texto)</code>.</td></tr>
-			<tr><td><code>speak(texto)</code></td><td>Lee el texto en voz alta. Desde PHP: <code>speak($texto)</code>.</td></tr>
+			<tr><td><code>speak(texto)</code></td><td>Lee el texto en voz alta. Desde PHP: <code>speak($texto)</code>. Opciones, voces y botones en <a href="speech.php">Texto a voz</a>.</td></tr>
 			<tr><td><code>forceKeyPressUppercase</code>, <code>forceKeyPressLowercase</code></td><td>Manejadores de teclado para forzar mayúsculas/minúsculas.</td></tr>
 			<tr><td><code>nAjaxFormDone(respuesta)</code></td><td>Procesa una respuesta <code>$result</code> (error, ids, js).</td></tr>
 			<tr><td><code>datatables[id]</code>, <code>tomselects[id]</code>, <code>signaturePad[id]</code></td><td>Instancias de tablas, selects AJAX y firmas creadas por el framework.</td></tr>

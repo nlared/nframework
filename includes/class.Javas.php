@@ -244,26 +244,6 @@ $(window).scroll(function(){
 });
 
 
-function speak(text,callback){
-	  if ('speechSynthesis' in window) {
-	  	var u = new SpeechSynthesisUtterance();
-    u.text = text;
-    u.lang = 'es-MX';
-    u.onend = function () {
-        if (callback) {
-            callback();
-        }
-    };
-    u.onerror = function (e) {
-        if (callback) {
-            callback(e);
-        }
-    };
-    speechSynthesis.speak(u);
-	  } else {
-	    console.log("Oops! Your browser does not support HTML SpeechSynthesis.")
-	  }
-}
 const dialogLoading = document.querySelector("#dialogLoading");
 //const showButton = document.querySelector("dialog + button");
 

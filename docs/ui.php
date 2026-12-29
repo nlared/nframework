@@ -18,7 +18,7 @@ $javas->addjs('window.addEventListener("load", function () { $("#hoyJs").text(da
 // Desde PHP: se ejecutan cuando la página termina de cargar.
 notify('', 'Datos guardados');
 notify('Pedido 25', 'Listo para entrega', ['timeout' => 8000]);   // título en negritas (escapado)
-speak('Su turno es el 25');
+speak('Su turno es el 25');                                       // opciones en docs/speech.php
 
 // En una respuesta AJAX, use la clave js de $result:
 $result = ['error' => false, 'js' => 'toast(' . json_encode('Registro ' . $folio . ' creado') . ');'];

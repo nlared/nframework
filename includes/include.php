@@ -405,6 +405,8 @@ class class_nframework
 
             $this->jss['050'] = 'https://cdn.metroui.org.ua/5.1.20/metro.js';
             $this->jss['100'] = 'https://cdn.nlared.com/nframework/6.0.1/nframework.min.js';
+            // speak() y nfSpeech (texto a voz del navegador).
+            $this->jss['100speech'] = '/nframework/js/speech.js?v=' . @filemtime(dirname(__DIR__) . '/nframework/js/speech.js');
 
             /*
                 $this->csss['050']='https://cdn.nlared.com/metrodev/metro.css';
@@ -1278,16 +1280,20 @@ $javas = new Javas;
 $themeswitcher = new ThemeSwitcher();
 
 /**
- * Lee $text en voz alta en el navegador (Web Speech) cuando la página termina de cargar.
+ * Lee $text en voz alta en el navegador (Web Speech) cuando la página termina de cargar. En una respuesta AJAX
+ * use nfSpeakJs() en $result['js']. Ver docs/speech.php.
+ *
+ *   speak('Su turno es el 25', ['rate' => 0.9]);
  *
  * @global Javas $javas
  * @param string $text
+ * @param array{lang?: string, voice?: string, rate?: float, pitch?: float, volume?: float, interrupt?: bool} $options
  * @return void
  */
-function speak($text)
+function speak($text, $options = [])
 {
     global $javas;
-    $javas->addjs('speak(' . json_encode((string) $text) . ');', 'ready');
+    $javas->addjs(nfSpeakJs($text, $options), 'ready');
 }
 // TODO> Other options
 /**

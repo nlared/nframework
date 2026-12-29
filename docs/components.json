@@ -184,6 +184,12 @@
                     "description": "notify(), speak(), BreadCrumbs, ThemeSwitcher y CSS/JS por página."
                 },
                 {
+                    "file": "speech.php",
+                    "title": "Texto a voz",
+                    "icon": "mif-volume-high",
+                    "description": "speak() y nfSpeech: leer texto con las voces del navegador, desde PHP, JavaScript o un botón."
+                },
+                {
                     "file": "xspreadsheet.php",
                     "title": "Hoja de cálculo",
                     "icon": "mif-table",

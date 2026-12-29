@@ -1658,3 +1658,32 @@ function updateCollectionStringIdToObjectId(MongoDB\Collection $collection, stri
         ]
     );
 }
+/**
+ * Código JavaScript que lee $text en voz alta (nframework/js/speech.js), para $javas->addjs() o para la clave js de
+ * una respuesta AJAX. Las opciones desconocidas o de otro tipo se ignoran.
+ *
+ *   $result = ['error' => false, 'js' => nfSpeakJs('Turno 25', ['interrupt' => true])];
+ *
+ * @param string $text
+ * @param array{lang?: string, voice?: string, rate?: float, pitch?: float, volume?: float, interrupt?: bool} $options
+ * @return string
+ */
+function nfSpeakJs($text, $options = [])
+{
+    $clean = [];
+    foreach (['lang', 'voice'] as $key) {
+        if (isset($options[$key]) && is_string($options[$key]) && $options[$key] !== '') {
+            $clean[$key] = $options[$key];
+        }
+    }
+    foreach (['rate', 'pitch', 'volume'] as $key) {
+        if (isset($options[$key]) && is_numeric($options[$key])) {
+            $clean[$key] = $options[$key] + 0;
+        }
+    }
+    if (!empty($options['interrupt'])) {
+        $clean['interrupt'] = true;
+    }
+    return 'speak(' . json_encode((string) $text, JSON_INVALID_UTF8_SUBSTITUTE)
+        . ($clean ? ', ' . json_encode($clean, JSON_INVALID_UTF8_SUBSTITUTE) : '') . ');';
+}

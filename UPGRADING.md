@@ -19,6 +19,19 @@ entradas.
 
 Ver `docs/upgrades.php`.
 
+# Sin publicar
+
+## 2026-12-28 — Texto a voz: opciones, cola y botones
+
+- `speak()` se movió del JS de `$javas` a `/nframework/js/speech.js` (clave `'100speech'` de `$nframework->jss`) y acepta
+  idioma, voz, velocidad, tono, volumen e `interrupt`. `speak(texto)` y `speak(texto, callback)` funcionan igual, en
+  `es-MX` por omisión. Ver `docs/speech.php`.
+- Afecta a sitios que reemplazan todo `$nframework->jss`: conserven esa clave si usan `speak()`. Búsquelo con
+  `grep -rnE "jss *= *\[|speak\(" --include=*.php .`
+- Cambia el callback: si el navegador no admite voz ahora se llama con un error (`not-supported`); antes no se llamaba.
+  Si el navegador bloquea el audio hasta que el usuario interactúe, el texto se lee en el primer clic o tecla en vez de
+  perderse, y el callback espera hasta entonces.
+
 # 2026.9
 
 ## 2026-12-23 — «Formulario caducado» con el navegador en es-MX, y errores en el login

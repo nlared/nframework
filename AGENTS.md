@@ -246,7 +246,10 @@ hasta `fewshot` consultas guardadas como ejemplo. Una consulta se reutiliza mien
 (`TablefIA::queryHash()`), aunque cambien otras del componente.
 
 **JavaScript desde PHP**: `$javas->addjs($codigo, 'general'|'ready'|'resize'|'scroll')`. Pase datos con
-`json_encode()`, nunca interpolando strings. `notify($titulo, $texto)` y `speak($texto)` son atajos.
+`json_encode()`, nunca interpolando strings. `notify($titulo, $texto)` y `speak($texto, $opciones)` son atajos.
+Texto a voz del navegador: `speak()` acepta `lang`, `voice`, `rate`, `pitch`, `volume` e `interrupt` (en AJAX,
+`'js' => nfSpeakJs($texto, $opciones)`); en el navegador `speak(texto, opciones, callback)`, `nfSpeech.cancel()`/`voices()`
+y botones `data-nf-speak="texto"` o `data-nf-speak-target="#id"`. Ver `docs/speech.php`.
 En el navegador están jQuery, Metro UI 5 (`Metro.*`), SweetAlert2 (`Swal.fire`) y `toast()`.
 El filtro de los `Select` de Metro y cualquier input con `data-nf-noautofill` se marcan sin autocompletado del
 navegador ni de gestores de contraseñas (`nfNoAutofill()` en `class.Javas.php`).
