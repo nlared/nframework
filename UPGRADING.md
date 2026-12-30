@@ -19,6 +19,13 @@ entradas.
 
 Ver `docs/upgrades.php`.
 
+# 2026.15
+
+## 2026-12-30 — Actualizar: botón Push junto a Pull
+
+- Admin → Actualizar framework / proyecto muestra «Push» también arriba, junto a «Pull»; usa la rama escrita en la
+  sección «Push». No hay que cambiar código.
+
 # 2026.14
 
 ## 2026-12-30 — Inicio de sesión obligatorio por sitio y por usuario
