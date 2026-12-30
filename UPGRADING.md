@@ -19,7 +19,7 @@ entradas.
 
 Ver `docs/upgrades.php`.
 
-# Sin publicar
+# 2026.11
 
 ## 2026-12-29 — nftables: las opciones de los campos no se aplicaban
 
