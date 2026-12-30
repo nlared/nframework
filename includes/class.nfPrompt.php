@@ -210,7 +210,8 @@ class nfPrompt
             } catch (nfApiException $e) {
                 $note = 'Rechazado: ' . $e->getMessage() . ($e->details !== null ? ' ' . self::json($e->details) : '');
             } catch (InvalidArgumentException | MongoDB\Driver\Exception\Exception $e) {
-                $note = 'Rechazado: ' . $e->getMessage() . '. Corrígelo; `pipeline` es un arreglo JSON como ' . self::PIPELINE_EXAMPLE;
+                $totals = preg_match('/\$(group|lookup)/', $a['pipeline']) ? self::totalsExample($cfg, $stores) : '';
+                $note = 'Rechazado: ' . $e->getMessage() . '. Corrígelo; `pipeline` es un arreglo JSON como ' . ($totals ?: self::PIPELINE_EXAMPLE);
             }
             $content .= "\n\nPaso {$step}, hiciste: " . self::json(array_filter($a)) . "\n{$note}\n"
                 . ($step + 1 >= $steps ? 'Es el último paso: responde ahora con lo que tienes.' : 'Continúa.');
@@ -266,6 +267,7 @@ class nfPrompt
                 . '- En `pipeline` usa solo ' . implode(', ', TablefIA::STAGES) . ". \$lookup solo en la forma {from, localField, foreignField, as} y entre tablas de arriba relacionadas por `references`.\n"
                 . '- `pipeline` es JSON estricto: un arreglo con una etapa por objeto y comillas dobles en claves y textos. Ejemplo: '
                 . self::PIPELINE_EXAMPLE . " con `columnas` [\"nombre\"].\n"
+                . (($totals = self::totalsExample($cfg, $stores)) !== '' ? "- Para sumar o contar por un registro relacionado, primero \$lookup y \$unwind, y después \$group: {$totals}\n" : '')
                 . "- Termina el pipeline con un \$project de campos planos cuyos nombres sean exactamente los de `columnas`, legibles para el usuario; pon \"_id\": 0 salvo que lo necesites para modificar.\n"
                 . "- Para modificar o borrar, primero consulta el registro para obtener su _id (\"_id\": 1 en \$project y \"_id\" en `columnas`), aunque aparezca en la conversación previa. Si hay varios candidatos o falta un dato requerido, pregunta en vez de suponer.\n"
                 . "- En un campo con `references` va el valor de ese campo en la otra tabla: consúltalo, no lo inventes.\n"
@@ -277,6 +279,36 @@ class nfPrompt
             $text .= "\n## Indicaciones del sitio\n" . trim($cfg['instructions']) . "\n";
         }
         return $text;
+    }
+
+    /**
+     * Pipeline de ejemplo con las tablas del sitio: total por registro relacionado, de mayor a menor. '' sin relaciones.
+     * Agrupa por el _id relacionado, no por su nombre: dos registros pueden llamarse igual.
+     *
+     * @param array<string, mixed> $cfg
+     * @param array<string, nfTableStore> $stores
+     * @return string
+     */
+    private static function totalsExample(array $cfg, array $stores): string
+    {
+        $relation = self::queryConfig($cfg, $stores)['relations'][0] ?? null;
+        if ($relation === null) {
+            return '';
+        }
+        $pick = fn(string $table, string $type) => array_values(array_filter(nfTableSchema::describe($stores[$table]->fields), fn($d) => $d['type'] === $type && !isset($d['references'])))[0]['field'] ?? null;
+        $label = $pick($relation['to'], 'string') ?? $relation['foreignField'];
+        $number = $pick($relation['from'], 'number');
+        $columns = $number !== null ? ['Nombre', 'Cuantos', 'Suma'] : ['Nombre', 'Cuantos'];
+        $group = ['_id' => '$rel.' . $relation['foreignField'], 'Nombre' => ['$first' => '$rel.' . $label], 'Cuantos' => ['$sum' => 1]]
+            + ($number !== null ? ['Suma' => ['$sum' => '$' . $number]] : []);
+        // Cuenta y suma a la vez: un modelo pequeño copia el ejemplo aunque le pidan solo una de las dos.
+        return 'en ' . $relation['from'] . ' con `columnas` ' . self::json($columns) . ': ' . self::json([
+            ['$lookup' => ['from' => $relation['to'], 'localField' => $relation['localField'], 'foreignField' => $relation['foreignField'], 'as' => 'rel']],
+            ['$unwind' => '$rel'],
+            ['$group' => $group],
+            ['$sort' => [$number !== null ? 'Suma' : 'Cuantos' => -1]],
+            ['$project' => ['_id' => 0] + array_fill_keys($columns, 1)],
+        ]) . '. Cuantos = número de registros' . ($number !== null ? "; Suma = suma de {$number}" : '') . '. Deja solo lo que se pide y ordena por eso.';
     }
 
     /**

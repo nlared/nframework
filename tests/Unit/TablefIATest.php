@@ -56,6 +56,27 @@ class TablefIATest extends TestCase
         $this->assertInstanceOf(ObjectId::class, $stages[0]['$match']['cliente']);
     }
 
+    public function testParsePipelineToleratesJavaScriptSyntax(): void
+    {
+        $this->assertSame([
+            ['$match' => ['nombre' => "O'Brien: {a: 'b'}", 'nota' => 'dice "hola"', 'vacio' => '']],
+            ['$group' => ['_id' => '$cliente', 'total' => ['$sum' => 1]]],
+        ], \TablefIA::parsePipeline(<<<'TXT'
+            [{ $match: { nombre: "O'Brien: {a: 'b'}", 'nota': 'dice "hola"', vacio: '' } }, {'$group': {_id: '$cliente', total: {$sum: 1}}}]
+            TXT));
+        $this->assertSame('L\'Oréal', \TablefIA::parsePipeline("[{\$match: {n: 'L\\'Oréal'}}]")[0]['$match']['n']);
+
+        // La tolerancia es solo de sintaxis: lo prohibido se sigue rechazando.
+        foreach (["[{\$out: 'users'}]", "[{\$match: {\$where: 'sleep(1)'}}]", "[{'\$lookup': {from: 'users', localField: 'a', foreignField: '_id', as: 'u'}}]"] as $json) {
+            try {
+                \TablefIA::buildPipeline(self::cfg(), 'pedidos', \TablefIA::parsePipeline($json), 10);
+                $this->fail('Se aceptó: ' . $json);
+            } catch (InvalidArgumentException $e) {
+                $this->assertStringNotContainsString('JSON', $e->getMessage());
+            }
+        }
+    }
+
     public function testParsePipelineRejectsInvalidJsonAndObjects(): void
     {
         foreach (['no es json', '{"$match":{}}', '"texto"'] as $json) {

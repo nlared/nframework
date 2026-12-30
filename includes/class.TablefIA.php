@@ -821,6 +821,8 @@ class TablefIA
 
     /**
      * Convierte el JSON de la IA (Extended JSON) en etapas PHP. Lanza InvalidArgumentException si no es válido.
+     * Tolera la sintaxis de JavaScript que escriben los modelos pequeños (relaxJson()); las etapas se validan igual
+     * después, en buildPipeline().
      *
      * @param string $json
      * @return list<array<string, mixed>>
@@ -831,13 +833,39 @@ class TablefIA
         try {
             $doc = MongoDB\BSON\Document::fromJSON('{"p":' . $json . '}');
         } catch (Throwable $e) {
-            throw new InvalidArgumentException('el pipeline no es JSON válido');
+            try {
+                $doc = MongoDB\BSON\Document::fromJSON('{"p":' . self::relaxJson($json) . '}');
+            } catch (Throwable $e) {
+                throw new InvalidArgumentException('el pipeline no es JSON válido');
+            }
         }
         $pipeline = $doc->toPHP(['root' => 'array', 'document' => 'array', 'array' => 'array'])['p'] ?? null;
         if (!is_array($pipeline) || !array_is_list($pipeline)) {
             throw new InvalidArgumentException('el pipeline debe ser un arreglo de etapas');
         }
         return $pipeline;
+    }
+
+    /**
+     * Pasa a JSON estricto los textos con comillas simples y las claves sin comillas ({$match: {nombre: 'Ana'}}). No
+     * toca lo que está dentro de comillas ni interpreta nada más: lo que siga sin ser JSON se rechaza al leerlo.
+     *
+     * @param string $json
+     * @return string
+     */
+    public static function relaxJson(string $json): string
+    {
+        return (string) preg_replace_callback(
+            '/"(?:[^"\\\\]|\\\\.)*+"|\'((?:[^\'\\\\]|\\\\.)*+)\'|(?<![\w$.])([A-Za-z_$][\w$.]*+)(?=\s*+:)/su',
+            function (array $m): string {
+                if (isset($m[2])) {
+                    return '"' . $m[2] . '"';
+                }
+                // En el texto con comillas simples: \' pasa a ' y las comillas dobles sueltas se escapan.
+                return isset($m[1]) ? '"' . preg_replace_callback('/\\\\.|"/su', fn($c) => ["\\'" => "'", '"' => '\"'][$c[0]] ?? $c[0], $m[1]) . '"' : $m[0];
+            },
+            $json
+        );
     }
 
     /**
@@ -1002,7 +1030,9 @@ class TablefIA
             }
         }
         if (!$allowed || !isset($cfg['collections'][$body['from']])) {
-            throw new InvalidArgumentException("\$lookup a {$body['from']} no corresponde a una relación permitida");
+            $known = array_map(fn($r) => "{$r['from']}.{$r['localField']} ↔ {$r['to']}.{$r['foreignField']}", $cfg['relations']);
+            throw new InvalidArgumentException("\$lookup a {$body['from']} no corresponde a una relación permitida"
+                . ($known !== [] ? ' (' . implode(', ', $known) . '); ponlo antes de $group, con los nombres originales de los campos' : ''));
         }
         $restrictions = self::restrictions($cfg['collections'][$body['from']]);
         if ($restrictions !== []) {

@@ -178,4 +178,17 @@ class NfPromptTest extends TestCase
         $this->assertSame('Beto', $title(['_id' => 'x1', 'nombre' => 'Beto', 'api_token' => 'secreto']));
         $this->assertSame('x1', $title(['_id' => 'x1']));
     }
+
+    public function testPromptShowsATotalsExampleWithTheSiteTables(): void
+    {
+        $cfg = self::cfg(['clientes', 'pedidos']);
+        $text = \nfPrompt::systemPrompt($cfg, self::stores());
+        $this->assertSame(1, preg_match('/`columnas` \["Nombre","Cuantos","Suma"\]: (\[.+\])\. Cuantos =/m', $text, $m));
+        // El ejemplo debe pasar la misma validación que una consulta de la IA.
+        $pipeline = \TablefIA::buildPipeline(\nfPrompt::queryConfig($cfg, self::stores()), 'pedidos', \TablefIA::parsePipeline($m[1]), 10);
+        $group = array_column($pipeline, '$group')[0];
+        $this->assertSame([['$sum' => 1], ['$sum' => '$importe']], [$group['Cuantos'], $group['Suma']]);
+
+        $this->assertStringNotContainsString('"Cuantos"', \nfPrompt::systemPrompt(self::cfg(['clientes']), array_intersect_key(self::stores(), ['clientes' => 1])));
+    }
 }
