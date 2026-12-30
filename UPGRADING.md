@@ -19,7 +19,7 @@ entradas.
 
 Ver `docs/upgrades.php`.
 
-# Sin publicar
+# 2026.14
 
 ## 2026-12-30 — Inicio de sesión obligatorio por sitio y por usuario
 
