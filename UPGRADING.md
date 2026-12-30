@@ -19,7 +19,7 @@ entradas.
 
 Ver `docs/upgrades.php`.
 
-# Sin publicar
+# 2026.10
 
 ## 2026-12-29 — Prompt con IA, dictado y API de nftables
 
