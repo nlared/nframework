@@ -131,4 +131,25 @@ class NfTableRecordTest extends TestCase
             }
         }
     }
+
+    /** Leída de MongoDB la definición trae BSONDocument/BSONArray: las opciones del campo no deben perderse. */
+    public function testDefinitionReadFromMongoKeepsOptions(): void
+    {
+        $doc = fn (array $d) => new \MongoDB\Model\BSONDocument($d);
+        $list = fn (array $d) => new \MongoDB\Model\BSONArray($d);
+        $fields = \nfTableSchema::normalizeFields($list([
+            $doc(['field' => 'correo', 'type' => 'inputText', 'options' => $doc(['validate' => 'email'])]),
+            $doc(['field' => 'total', 'type' => 'inputNumber', 'options' => $doc(['min' => 0, 'max' => 100])]),
+            $doc(['field' => 'folio', 'type' => 'inputText', 'options' => $doc(['readonly' => true])]),
+            $doc(['field' => 'ciudad', 'type' => 'inputText', 'suggest' => $doc(['mode' => 'self'])]),
+            $doc(['field' => 'partidas', 'type' => 'embededArray', 'subfields' => $list([
+                $doc(['field' => 'cantidad', 'type' => 'inputNumber', 'options' => $doc(['min' => 1])]),
+            ])]),
+        ]));
+
+        $this->assertSame('self', $fields[3]['suggest']['mode'] ?? null);
+        $this->assertEquals(1, $fields[4]['subfields'][0]['options']['min'] ?? null);
+        $errors = \nfTableSchema::record($fields, ['correo' => 'no', 'total' => 500, 'folio' => 'X'])['errors'];
+        $this->assertSame(['correo', 'total', 'folio'], array_keys($errors));
+    }
 }

@@ -19,6 +19,16 @@ entradas.
 
 Ver `docs/upgrades.php`.
 
+# Sin publicar
+
+## 2026-12-29 — nftables: las opciones de los campos no se aplicaban
+
+- Al leer la tabla de MongoDB se perdían las `options` de cada campo (mínimo, máximo, `validate`, `pattern`, `readonly`,
+  valor por omisión...). Afecta a `/nftables/`, al editor de Admin → nftables, a `nfPrompt` y a `nfTableApi`: aceptaban
+  valores fuera de rango o con formato inválido, y escribían en campos de solo lectura. Ahora se aplican.
+- Un registro ya guardado que no cumpla las opciones pedirá corregirse al editarlo. Si guardó una tabla desde el editor
+  con la versión anterior, revise sus opciones: pudieron quedar vacías.
+
 # 2026.10
 
 ## 2026-12-29 — Prompt con IA, dictado y API de nftables

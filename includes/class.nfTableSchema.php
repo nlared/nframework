@@ -413,7 +413,9 @@ class nfTableSchema
         }
 
         $options = [];
-        $rawOptions = is_array($raw['options'] ?? null) ? $raw['options'] : [];
+        // Leído de MongoDB, options es un BSONDocument: mongoToArray() solo convierte los arreglos.
+        $rawOptions = $raw['options'] ?? null;
+        $rawOptions = is_array($rawOptions) || is_object($rawOptions) ? (array) $rawOptions : [];
         foreach ($def['options'] as $option => $kind) {
             // Compatibilidad: la opción también puede venir en la raíz del campo.
             $value = $rawOptions[$option] ?? $raw[$option] ?? null;

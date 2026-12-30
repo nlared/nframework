@@ -135,6 +135,7 @@ PHP) ?>
 		<li>Solo se acepta <code>Authorization: Bearer</code>; la cookie de sesión no autentica la API, así que no hay CSRF. La sesión de la petición se descarta sin guardarse.</li>
 		<li>El token actúa con los permisos de su dueño: dentro del handler filtre por <code>$user</code> y use <code>nfApi::requireGroup('admins')</code> para operaciones privilegiadas. No use <code>$user->requireAuth()</code> ni <code>requireGroup()</code> del framework: redirigen en lugar de responder JSON.</li>
 		<li>Un usuario deshabilitado deja de poder usar sus tokens. Más de 20 tokens inválidos desde una IP en 15 minutos la bloquean (429).</li>
+		<li>Envíe siempre la cabecera <code>User-Agent</code>: sin ella el framework responde 403 <code>Access denied.</code> (texto, no JSON) antes de llegar a la API. La herramienta <code>curl</code> la incluye; cURL desde PHP no, si no se define <code>CURLOPT_USERAGENT</code>.</li>
 		<li>Las peticiones de navegador desde otro dominio (CORS) no están contempladas: un POST con <code>Origin</code> ajeno recibe 403 del filtro CSRF por origen. La API está pensada para servidores y aplicaciones.</li>
 		<li>Fuerce los tipos de lo que llega en <code>nfApi::input()</code> y en los parámetros, igual que con <code>$_POST</code> (ver <a href="security.php">Seguridad</a>).</li>
 	</ul>
