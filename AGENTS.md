@@ -245,11 +245,17 @@ esos valores son sensibles), el significado de `notes`, ejemplos de texto libre 
 hasta `fewshot` consultas guardadas como ejemplo. Una consulta se reutiliza mientras no cambien sus colecciones
 (`TablefIA::queryHash()`), aunque cambien otras del componente.
 
+`nfPrompt` (`docs/prompt.php`): prompt escrito o dictado para la IA. Con `'tables' => ['clientes' => ['read', 'create']]`
+consulta las nftables y propone cambios; nada se escribe hasta que el usuario confirma (`nfPrompt::apply()`). Por omisión
+`groups` = `admins`, `nftables`. Para leer o escribir registros de una nftable desde código use `nfTableStore::open()`
+(valida con `nfTableSchema::record()`; no revisa permisos).
+
 **JavaScript desde PHP**: `$javas->addjs($codigo, 'general'|'ready'|'resize'|'scroll')`. Pase datos con
 `json_encode()`, nunca interpolando strings. `notify($titulo, $texto)` y `speak($texto, $opciones)` son atajos.
 Texto a voz del navegador: `speak()` acepta `lang`, `voice`, `rate`, `pitch`, `volume` e `interrupt` (en AJAX,
 `'js' => nfSpeakJs($texto, $opciones)`); en el navegador `speak(texto, opciones, callback)`, `nfSpeech.cancel()`/`voices()`
-y botones `data-nf-speak="texto"` o `data-nf-speak-target="#id"`. Ver `docs/speech.php`.
+y botones `data-nf-speak="texto"` o `data-nf-speak-target="#id"`. Dictado: botón `data-nf-dictate="#campo"` o
+`nfSpeech.listen({onresult, onend})`. Ver `docs/speech.php`.
 En el navegador están jQuery, Metro UI 5 (`Metro.*`), SweetAlert2 (`Swal.fire`) y `toast()`.
 El filtro de los `Select` de Metro y cualquier input con `data-nf-noautofill` se marcan sin autocompletado del
 navegador ni de gestores de contraseñas (`nfNoAutofill()` en `class.Javas.php`).
@@ -301,6 +307,9 @@ $api->get('/notas/[s:id]', function (array $p) {
 }, ['scope' => 'notas:read']);   // también 'auth' => false (pública) y 'ratelimit' => [n, s]
 // nfApi::input() (JSON → arreglo; fuerce tipos), nfApi::pagination() + nfApi::paginated(), new nfApiResult($d, 201), null = 204
 ```
+
+API de las nftables: `nfTableApi::register($api, ['clientes' => ['read', 'create'], 'pedidos' => ['actions' => [...],
+'match' => [...]]])` crea las rutas `/api/v1/nftables/...` (scopes `nftables:read`/`nftables:write`; opción `groups`).
 
 Dentro de un handler de `nfApi` no use `requireAuth()`/`requireGroup()` (redirigen): `nfApi::requireGroup()` o
 `nfApiException`.

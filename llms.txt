@@ -40,6 +40,7 @@ La documentación de /docs/ es ejecutable: cada página muestra el resultado jun
 - [TableF: filtros](/docs/tablef.php): Constructor visual de filtros sobre una DataTable AJAX, con exportación a CSV y Excel.
 - [TablefIA: consultas con IA](/docs/tablefia.php): Preguntas en lenguaje natural convertidas en pipelines de MongoDB, guardadas para reutilizarlas.
 - [Tablas administrables (nftables)](/docs/nftables.php): Admin → nftables: lista, alta y edición de una colección sin código, con Select AJAX, autocompletar y datos embebidos.
+- [nfPrompt: asistente con IA](/docs/prompt.php): Prompt escrito o dictado para la IA del sitio, que consulta las nftables y propone cambios que el usuario confirma.
 - [Databinding SQL (PDO)](/docs/datasetpdo.php): datasetpdo: los mismos controles ligados a un registro de MySQL, PostgreSQL o SQLite.
 - [Caso: domicilio INEGI](/docs/inegi.php): Formulario completo con mapa y catálogos de INEGI.
 
@@ -48,7 +49,7 @@ La documentación de /docs/ es ejecutable: cada página muestra el resultado jun
 - [Diálogos](/docs/dialog.php): Dialog: ventanas modales con formulario.
 - [JavaScript ($javas)](/docs/javas.php): Agregar JavaScript a la página desde PHP.
 - [Notificaciones y utilidades](/docs/ui.php): notify(), speak(), BreadCrumbs, ThemeSwitcher y CSS/JS por página.
-- [Texto a voz](/docs/speech.php): speak() y nfSpeech: leer texto con las voces del navegador, desde PHP, JavaScript o un botón.
+- [Voz: lectura y dictado](/docs/speech.php): speak() y nfSpeech: leer texto y dictar con el navegador, desde PHP, JavaScript o un botón.
 - [Hoja de cálculo](/docs/xspreadsheet.php): xspreadsheet: ver y editar un .xlsx en el navegador.
 
 ## Backend

@@ -907,6 +907,396 @@ class nfTableSchema
         return ['list' => $list, 'dialog' => $dialog, 'controls' => $controls, 'containerid' => $htmlId . '_list'];
     }
 
+    /** Tipos que solo se capturan con su control: record() no los acepta. */
+    private const FORM_ONLY = ['inputMCE', 'inputFile', 'inputFiles', 'Signature_pad', 'mapmarker', 'mapshape', 'inputaddress', 'inputHidden', 'label'];
+
+    /**
+     * Campos que se pueden leer fuera del formulario (API, nfPrompt): sin los que por su nombre guardan
+     * credenciales (BLOCKED_FIELDS), tampoco dentro de las listas embebidas.
+     *
+     * @param list<array<string, mixed>> $fields Campos normalizados.
+     * @return list<array<string, mixed>>
+     */
+    public static function readable(array $fields): array
+    {
+        $out = [];
+        foreach ($fields as $f) {
+            if (preg_match(self::BLOCKED_FIELDS, $f['field'])) {
+                continue;
+            }
+            if (isset($f['subfields'])) {
+                $f['subfields'] = self::readable($f['subfields']);
+            }
+            $out[] = $f;
+        }
+        return $out;
+    }
+
+    /**
+     * ¿record() acepta un valor para este campo? No los de solo lectura ni los que dependen de su control
+     * (archivos, mapas, HTML).
+     *
+     * @param array<string, mixed> $field Campo normalizado.
+     * @return bool
+     */
+    public static function writable(array $field): bool
+    {
+        return !in_array($field['type'], self::FORM_ONLY, true) && empty($field['options']['readonly']);
+    }
+
+    /**
+     * Descripción de los campos para programas (esquema de la API, prompt de la IA).
+     *
+     * @param list<array<string, mixed>> $fields Campos normalizados.
+     * @return list<array<string, mixed>>
+     */
+    public static function describe(array $fields): array
+    {
+        $out = [];
+        foreach ($fields as $f) {
+            $multiple = !empty($f['options']['multiple']) || $f['type'] === 'inputCheckBoxs';
+            $d = [
+                'field' => $f['field'],
+                'label' => $f['short_description'],
+                'type' => match ($f['type']) {
+                    'inputNumber', 'inputSpinner', 'inputRating' => 'number',
+                    'inputDate' => 'date',
+                    'inputTime' => 'time',
+                    'inputDateTime' => 'datetime',
+                    'inputCheckBox' => 'boolean',
+                    'embededArray' => 'array',
+                    'mapmarker', 'mapshape', 'inputaddress', 'inputFile', 'inputFiles', 'Signature_pad' => 'object',
+                    default => $multiple ? 'list' : 'string',
+                },
+                'required' => !empty($f['required']),
+                'writable' => self::writable($f),
+            ];
+            if ($f['long_description'] !== '') {
+                $d['help'] = $f['long_description'];
+            }
+            foreach (['min', 'max', 'pattern'] as $option) {
+                if (isset($f['options'][$option])) {
+                    $d[$option] = $f['options'][$option];
+                }
+            }
+            if (!empty($f['items'])) {
+                $d['values'] = array_column($f['items'], 'label', 'value');
+            }
+            if (isset($f['ajax'])) {
+                $d['references'] = ['collection' => $f['ajax']['collection'], 'field' => $f['ajax']['value']];
+            }
+            if (isset($f['subfields'])) {
+                $d['fields'] = self::describe($f['subfields']);
+            }
+            $out[] = $d;
+        }
+        return $out;
+    }
+
+    /**
+     * Valida y convierte datos que no vienen del formulario (JSON de la API o de la IA) a lo que guardaría el
+     * formulario de /nftables/. Los campos con punto se aceptan planos ('direccion.cp') o anidados.
+     *
+     *   $r = nfTableSchema::record($fields, ['nombre' => 'Ana', 'alta' => '2026-12-29']);
+     *   if ($r['errors'] === []) { ... $r['set'] ... }
+     *
+     * @param list<array<string, mixed>> $fields Campos normalizados.
+     * @param array<string, mixed> $data
+     * @param bool $partial true = modificación: solo se revisan los campos recibidos; null o '' borra el campo.
+     * @return array{set: array<string, mixed>, unset: list<string>, refs: list<array{field: string, collection: string, value: string, values: list<string>}>, errors: array<string, string>}
+     *         refs = valores de Select con colección cuya existencia debe comprobar quien llama (nfTableStore).
+     */
+    public static function record(array $fields, array $data, bool $partial = false): array
+    {
+        $r = ['set' => [], 'unset' => [], 'refs' => [], 'errors' => []];
+        $byName = array_column($fields, null, 'field');
+        $values = self::flattenRecord($byName, $data, '', $r['errors']);
+        foreach ($byName as $name => $f) {
+            $given = array_key_exists($name, $values);
+            if ($given && !self::writable($f)) {
+                $r['errors'][$name] = 'Este campo no se puede escribir por este medio.';
+                continue;
+            }
+            $value = $given ? $values[$name] : null;
+            if (is_string($value)) {
+                $value = trim($value);
+            }
+            if ($value === null || $value === '' || $value === []) {
+                if ($partial && !$given) {
+                    continue;
+                }
+                if (!$partial && isset($f['options']['default'])) {
+                    $value = $f['options']['default'];
+                } elseif (!empty($f['required']) && $f['type'] !== 'inputCheckBox' && self::writable($f)) {
+                    $r['errors'][$name] = 'Requerido.';
+                    continue;
+                } elseif ($partial) {
+                    $r['unset'][] = $name;
+                    continue;
+                } elseif ($f['type'] === 'inputCheckBox') {
+                    $value = false;
+                } else {
+                    continue;
+                }
+            }
+            try {
+                $r['set'][$name] = self::recordValue($f, $value);
+            } catch (InvalidArgumentException $e) {
+                $r['errors'][$name] = $e->getMessage();
+                continue;
+            }
+            if (isset($f['ajax']) && empty($f['options']['canadd'])) {
+                $r['refs'][] = [
+                    'field' => $name,
+                    'collection' => $f['ajax']['collection'],
+                    'value' => $f['ajax']['value'],
+                    'values' => array_map('strval', is_array($r['set'][$name]) ? array_values($r['set'][$name]) : [$r['set'][$name]]),
+                ];
+            }
+        }
+        return $r;
+    }
+
+    /**
+     * @param array<string, array<string, mixed>> $byName
+     * @param array<mixed> $data
+     * @param string $prefix
+     * @param array<string, string> $errors
+     * @return array<string, mixed>
+     */
+    private static function flattenRecord(array $byName, array $data, string $prefix, array &$errors): array
+    {
+        $out = [];
+        foreach ($data as $key => $value) {
+            $path = $prefix . $key;
+            if (isset($byName[$path])) {
+                $out[$path] = $value;
+                continue;
+            }
+            $parent = array_filter(array_keys($byName), fn($n) => str_starts_with((string) $n, $path . '.')) !== [];
+            if ($parent && is_array($value)) {
+                $out += self::flattenRecord($byName, $value, $path . '.', $errors);
+            } else {
+                $errors[mb_substr($path, 0, 120)] = 'El campo no existe en la tabla.';
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Convierte un valor no vacío al tipo que guarda el control del campo.
+     *
+     * @param array<string, mixed> $f Campo normalizado.
+     * @param mixed $value
+     * @param bool $sub true = campo de una lista embebida (sus fechas y horas se guardan como texto, ver embeded.php).
+     * @return mixed
+     * @throws InvalidArgumentException Con el motivo.
+     */
+    private static function recordValue(array $f, $value, bool $sub = false)
+    {
+        $type = $f['type'];
+        if ($type === 'embededArray') {
+            if (!is_array($value) || !array_is_list($value) || count($value) > 500) {
+                throw new InvalidArgumentException('Se esperaba una lista de elementos (máximo 500).');
+            }
+            $rows = [];
+            foreach ($value as $i => $item) {
+                $row = is_array($item) ? self::recordItem($f['subfields'], $item) : 'se esperaba un objeto';
+                if (is_string($row)) {
+                    throw new InvalidArgumentException('Elemento ' . ($i + 1) . ': ' . $row);
+                }
+                $rows[] = $row;
+            }
+            return $rows;
+        }
+
+        $opts = self::componentOptions($f) ?? [];
+        unset($opts['ajax'], $opts['suggest'], $opts['readonly'], $opts['backreadonly']);
+        if ($type === 'inputCheckBoxs' || !empty($f['options']['multiple'])) {
+            $list = is_array($value) ? $value : [$value];
+            // Las casillas también se aceptan como se guardan: {"clave": true}.
+            if (!array_is_list($list)) {
+                $list = array_keys(array_filter($list, [self::class, 'toBool']));
+            }
+            foreach ($list as $v) {
+                self::assertItem($f, $v);
+            }
+            $list = array_values(array_unique(array_map('strval', $list)));
+            return $type === 'inputCheckBoxs' ? array_fill_keys($list, true) : (new Select($opts))->__toMongo($list);
+        }
+        if (!is_scalar($value)) {
+            throw new InvalidArgumentException('Se esperaba un solo valor.');
+        }
+        if ($type === 'inputCheckBox') {
+            if (!is_bool($value) && !in_array(mb_strtolower((string) $value), ['1', '0', 'on', 'off', 'true', 'false', 'si', 'sí', 'no', 'yes'], true)) {
+                throw new InvalidArgumentException('Se esperaba verdadero o falso.');
+            }
+            return self::toBool(is_string($value) ? mb_strtolower($value) : $value);
+        }
+        if (is_bool($value)) {
+            throw new InvalidArgumentException('Tipo de dato inválido.');
+        }
+        if ($type === 'Select' || $type === 'inputRadios') {
+            self::assertItem($f, $value);
+            return $type === 'Select' ? (new Select($opts))->__toMongo((string) $value) : (string) $value;
+        }
+
+        $text = (string) $value;
+        if (strlen($text) > 100000 || !mb_check_encoding($text, 'UTF-8')) {
+            throw new InvalidArgumentException('Texto demasiado largo o con codificación inválida.');
+        }
+        if (in_array($type, ['inputNumber', 'inputSpinner', 'inputRating'], true)) {
+            $number = nfnumbertomongo($text);
+            if ($number === null) {
+                throw new InvalidArgumentException('Se esperaba un número.');
+            }
+            if ((isset($f['options']['min']) && $number < $f['options']['min']) || (isset($f['options']['max']) && $number > $f['options']['max'])) {
+                throw new InvalidArgumentException('Fuera del rango permitido' . (isset($f['options']['min']) ? ', mínimo ' . $f['options']['min'] : '')
+                    . (isset($f['options']['max']) ? ', máximo ' . $f['options']['max'] : '') . '.');
+            }
+            return $sub ? $number : (new $type($opts))->__toMongo($text);
+        }
+        if (in_array($type, ['inputDate', 'inputTime', 'inputDateTime'], true)) {
+            $text = self::recordDate($type, $text);
+            return $sub ? $text : (new $type($opts))->__toMongo($text);
+        }
+        if ($type === 'inputColor' && !preg_match('/^#[0-9a-f]{6}$/i', $text)) {
+            throw new InvalidArgumentException('Se esperaba un color #rrggbb.');
+        }
+        if (!empty($f['options']['uppercase'])) {
+            $text = mb_strtoupper($text);
+        } elseif (!empty($f['options']['lowercase'])) {
+            $text = mb_strtolower($text);
+        }
+        if (!(new baseInput($opts))->is_valid($text)) {
+            throw new InvalidArgumentException('No cumple el formato requerido.');
+        }
+        return $text;
+    }
+
+    /**
+     * Un elemento de una lista embebida, o el texto del error.
+     *
+     * @param list<array<string, mixed>> $subfields
+     * @param array<mixed> $item
+     * @return array<string, mixed>|string
+     */
+    private static function recordItem(array $subfields, array $item)
+    {
+        $row = [];
+        $known = array_column($subfields, null, 'field');
+        if ($unknown = array_diff(array_keys($item), array_keys($known))) {
+            return 'no existe el campo ' . mb_substr(implode(', ', $unknown), 0, 120);
+        }
+        foreach ($known as $name => $s) {
+            $value = $item[$name] ?? null;
+            if ($value === null || $value === '') {
+                if (!empty($s['required']) && $s['type'] !== 'inputCheckBox') {
+                    return 'falta ' . $name;
+                }
+                $row[$name] = $s['type'] === 'inputCheckBox' ? false : ($s['type'] === 'inputNumber' ? null : '');
+                continue;
+            }
+            if (!self::writable($s)) {
+                return $name . ' no se puede escribir';
+            }
+            try {
+                $row[$name] = self::recordValue($s, $value, true);
+            } catch (InvalidArgumentException $e) {
+                return $name . ': ' . $e->getMessage();
+            }
+        }
+        return $row;
+    }
+
+    /**
+     * Fecha u hora en el formato del control. Acepta ISO 8601 (lo que devuelve la API); con zona se pasa a UTC,
+     * que es como se guardan las fechas de nftables.
+     *
+     * @param string $type inputDate, inputTime o inputDateTime.
+     * @param string $text
+     * @return string
+     * @throws InvalidArgumentException
+     */
+    private static function recordDate(string $type, string $text): string
+    {
+        if ($type === 'inputTime' && preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', $text)) {
+            return substr($text, 0, 5);
+        }
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/', $text, $p)
+            && checkdate((int) $p[2], (int) $p[3], (int) $p[1]) && ($type === 'inputDate' || strlen($text) > 10)) {
+            $utc = new DateTimeZone('UTC');
+            return (new DateTimeImmutable($text, $utc))->setTimezone($utc)
+                ->format(['inputDate' => 'Y-m-d', 'inputTime' => 'H:i', 'inputDateTime' => 'Y-m-d\TH:i'][$type]);
+        }
+        throw new InvalidArgumentException('Se esperaba ' . ['inputDate' => 'una fecha AAAA-MM-DD', 'inputTime' => 'una hora HH:MM', 'inputDateTime' => 'fecha y hora AAAA-MM-DDTHH:MM'][$type] . '.');
+    }
+
+    /**
+     * @param array<string, mixed> $f
+     * @param mixed $value
+     * @return void
+     * @throws InvalidArgumentException Si no es una de las opciones del campo.
+     */
+    private static function assertItem(array $f, $value): void
+    {
+        if (!is_string($value) && !is_int($value) && !is_float($value)) {
+            throw new InvalidArgumentException('Opción inválida.');
+        }
+        $value = (string) $value;
+        if (isset($f['ajax'])) {
+            if ($f['ajax']['value'] === '_id' && empty($f['options']['canadd']) && !preg_match('/^[a-f\d]{24}$/i', $value)) {
+                throw new InvalidArgumentException('Se esperaba el _id de un registro de ' . $f['ajax']['collection'] . '.');
+            }
+            return;
+        }
+        $allowed = array_column($f['items'] ?? [], 'value');
+        if (empty($f['options']['canadd']) && !in_array($value, $allowed, true)) {
+            throw new InvalidArgumentException('Opción inválida; use: ' . implode(', ', array_slice($allowed, 0, 30)) . '.');
+        }
+    }
+
+    /**
+     * Filtro de MongoDB a partir de ['campo' => valor] o ['campo' => ['gte' => valor, 'lt' => valor]], con los
+     * valores convertidos al tipo guardado. Operadores: eq, ne, gt, gte, lt, lte.
+     *
+     * @param list<array<string, mixed>> $fields Campos normalizados.
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     * @throws InvalidArgumentException Con un campo, operador o valor inválido.
+     */
+    public static function recordFilter(array $fields, array $input): array
+    {
+        $byName = array_column($fields, null, 'field');
+        $filter = [];
+        foreach ($input as $name => $conditions) {
+            $f = $byName[$name] ?? null;
+            if ($f === null || empty(self::TYPES[$f['type']]['filter']) || $f['type'] === 'inputTime') {
+                throw new InvalidArgumentException('No se puede filtrar por ' . mb_substr((string) $name, 0, 80) . '.');
+            }
+            foreach (is_array($conditions) ? $conditions : ['eq' => $conditions] as $op => $value) {
+                if (!in_array($op, ['eq', 'ne', 'gt', 'gte', 'lt', 'lte'], true) || !is_scalar($value)) {
+                    throw new InvalidArgumentException('Filtro inválido en ' . $name . '; operadores: eq, ne, gt, gte, lt, lte.');
+                }
+                if ($f['type'] === 'inputCheckBoxs') {
+                    $filter[$name . '.' . preg_replace('/[^\p{L}\p{N}_-]/u', '', (string) $value)]['$' . $op] = true;
+                    continue;
+                }
+                // Un filtro busca valores: no exige patrón, rango ni que la opción siga vigente.
+                $loose = ['options' => [], 'required' => false] + $f;
+                if (isset($f['ajax']) || isset($f['items'])) {
+                    $loose['options'] = ['canadd' => true];
+                }
+                try {
+                    $filter[$name]['$' . $op] = self::recordValue($loose, $value);
+                } catch (InvalidArgumentException $e) {
+                    throw new InvalidArgumentException($name . ': ' . $e->getMessage());
+                }
+            }
+        }
+        return $filter;
+    }
+
     /**
      * Columnas de la tabla de /nftables/: nombre de la columna en el resultado del pipeline, encabezado y
      * expresión JS para dibujar la celda (recibe data; siempre escapa con nfEsc()).

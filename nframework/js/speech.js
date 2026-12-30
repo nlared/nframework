@@ -1,5 +1,5 @@
-/* Texto a voz con las voces del navegador (Web Speech API, speechSynthesis): speak() y nfSpeech.
-   Botones sin JS: data-nf-speak="texto" o data-nf-speak-target="#selector". Ver docs/speech.php. */
+/* Voz del navegador (Web Speech API): speak() y nfSpeech leen texto; nfSpeech.listen() dicta.
+   Botones sin JS: data-nf-speak="texto", data-nf-speak-target="#selector" y data-nf-dictate="#campo". Ver docs/speech.php. */
 (function () {
 	'use strict';
 	var synth = window.speechSynthesis;
@@ -16,6 +16,8 @@
 	var blocked = false;      // el navegador exige una interacción del usuario antes de hablar
 	var waitingVoices = false;
 	var activeButton = null;
+	var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+	var recognition = null;   // dictado en curso
 
 	function split(text) {
 		var parts = [], rest = String(text === null || text === undefined ? '' : text).replace(/\s+/g, ' ').trim();
@@ -176,8 +178,80 @@
 		speak(buttonText(button), options, function () { release(button); });
 	}
 
+	/* Dictado: listen({lang, continuous, onresult(texto, final), onend(error)}). Uno a la vez. */
+	function listen(options) {
+		options = Object.assign({lang: nfSpeech.defaults.lang, continuous: false}, options || {});
+		var onend = options.onend || function () {};
+		if (!Recognition) { onend('not-supported'); return false; }
+		if (recognition) { recognition.abort(); }
+		cancel();                     // el micrófono captaría lo que se está leyendo
+		var rec = new Recognition(), error = null, ended = false;
+		function end() {
+			if (ended) { return; }
+			ended = true;
+			if (recognition === rec) { recognition = null; }
+			onend(error);
+		}
+		rec.lang = options.lang;
+		rec.continuous = !!options.continuous;
+		rec.interimResults = true;
+		rec.onresult = function (e) {
+			if (ended) { return; }
+			var text = '', final = true;
+			for (var i = 0; i < e.results.length; i++) {
+				text += (text && !/\s$/.test(text) ? ' ' : '') + e.results[i][0].transcript.trim();
+				final = final && e.results[i].isFinal;
+			}
+			if (options.onresult) { options.onresult(text, final); }
+		};
+		rec.onerror = function (e) { error = e.error || 'failed'; };
+		rec.onend = end;
+		recognition = rec;
+		try { rec.start(); } catch (e) { error = 'failed'; end(); return false; }
+		return true;
+	}
+	function dictate(button) {
+		if (button.classList.contains('active')) { nfSpeech.stopListening(); return; }
+		var field = document.querySelector(button.getAttribute('data-nf-dictate'));
+		if (!field) { return; }
+		var base = field.value ? field.value.replace(/\s+$/, '') + ' ' : '';
+		button.classList.add('active');
+		button.setAttribute('aria-pressed', 'true');
+		listen({
+			lang: button.getAttribute('data-lang') || nfSpeech.defaults.lang,
+			continuous: button.hasAttribute('data-continuous'),
+			onresult: function (text) {
+				field.value = base + text;
+				field.dispatchEvent(new window.Event('input', {bubbles: true}));
+			},
+			onend: function (error) {
+				button.classList.remove('active');
+				button.setAttribute('aria-pressed', 'false');
+				field.dispatchEvent(new window.Event('change', {bubbles: true}));
+				var message = {
+					'not-allowed': 'Permita el uso del micrófono en el navegador para dictar.',
+					'service-not-allowed': 'El navegador no permite el dictado en esta página.',
+					'audio-capture': 'No se encontró un micrófono.',
+					'network': 'El dictado necesita conexión a internet.',
+					'language-not-supported': 'El navegador no puede dictar en este idioma.',
+					'not-supported': 'Este navegador no admite dictado.'
+				}[error];
+				if (message && window.toast) { window.toast(message); }
+			}
+		});
+	}
+	function hideDictation() {
+		// Sin soporte (Firefox) el botón no sirve: se escribe normalmente.
+		document.querySelectorAll('[data-nf-dictate]').forEach(function (b) { b.hidden = true; b.style.display = 'none'; });
+	}
+
 	var nfSpeech = {
 		supported: supported,
+		canListen: !!Recognition,
+		listen: listen,
+		/* discard: sin esperar el último resultado (que volvería a escribir en el campo). */
+		stopListening: function (discard) { if (recognition) { recognition[discard ? 'abort' : 'stop'](); } },
+		isListening: function () { return recognition !== null; },
 		defaults: {lang: 'es-MX', voice: '', rate: 1, pitch: 1, volume: 1, interrupt: false},
 		speak: speak,
 		cancel: cancel,
@@ -210,5 +284,10 @@
 	document.addEventListener('click', function (e) {
 		var button = e.target.closest && e.target.closest('[data-nf-speak], [data-nf-speak-target]');
 		if (button) { toggle(button); }
+		var mic = e.target.closest && e.target.closest('[data-nf-dictate]');
+		if (mic) { dictate(mic); }
 	});
+	if (!Recognition) {
+		if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', hideDictation); } else { hideDictation(); }
+	}
 })();

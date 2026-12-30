@@ -54,7 +54,7 @@ Each item links to its page in [`docs/`](docs/), which shows the result next to 
   `router.php` ([Mezon Router](https://github.com/alexdodonov/mezon-router)): built-in routes, CMS pages, and your own
   routes in `crouter.php`.
 - **REST API** ([api](docs/api.php)) – `nfApi`: versioned JSON routes with per-user Bearer tokens, scopes, rate limits,
-  pagination and uniform responses.
+  pagination and uniform responses. `nfTableApi` publishes admin-defined tables without writing handlers.
 - **Background work** – a MongoDB [job queue](docs/jobs.php) with priorities and retries, and `bgprocess` for
   [long shell commands](docs/backgroundps.php).
 - **Real time** – [Server-Sent Events](docs/sse.php) (`nfSSE`) for live dashboards.
@@ -63,7 +63,8 @@ Each item links to its page in [`docs/`](docs/), which shows the result next to 
 - **AI providers** ([ai](docs/ai.php)) – `nfAI` calls the models configured in *Admin → AI* (Anthropic through the
   official SDK; OpenAI, Gemini, Ollama, LM Studio, vLLM, OpenRouter… over HTTP): schema-based JSON or free text, model
   and reasoning effort per call, image/PDF attachments, encrypted API keys. `TablefIA` turns
-  [natural-language questions](docs/tablefia.php) into validated MongoDB pipelines.
+  [natural-language questions](docs/tablefia.php) into validated MongoDB pipelines, and `nfPrompt` is a
+  [typed or dictated prompt](docs/prompt.php) that queries the admin-defined tables and proposes changes for the user to confirm.
 - **Exports** ([exports](docs/exports.php)) – Excel (PhpSpreadsheet), Word (PhpWord) and Word templates, PDF (Dompdf or
   LibreOffice/unoconv).
 - **Images** ([images](docs/images.php)) – resize, AVIF or WebP depending on the browser, and PDF pages as images.

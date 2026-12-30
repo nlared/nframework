@@ -33,6 +33,14 @@ require_once __DIR__ . '/../includes/class.nfUpgrader.php';
 require_once __DIR__ . '/../includes/class.nfIndexes.php';
 require_once __DIR__ . '/../includes/class.JobDashboard.php';
 require_once __DIR__ . '/../includes/class.nfWebAuthn.php';
+require_once __DIR__ . '/../includes/class.nfApiException.php';
+require_once __DIR__ . '/../includes/class.nfApiResult.php';
+require_once __DIR__ . '/../includes/class.nfApi.php';
+require_once __DIR__ . '/../includes/class.nfAI.php';
+require_once __DIR__ . '/../includes/class.TablefIA.php';
+require_once __DIR__ . '/../includes/class.nfTableStore.php';
+require_once __DIR__ . '/../includes/class.nfTableApi.php';
+require_once __DIR__ . '/../includes/class.nfPrompt.php';
 
 // Copias de toMongoId()/toMongoIds()/mongoToArray() de include.php (que no se carga en los tests: conecta a MongoDB).
 if (!function_exists('toMongoId')) {

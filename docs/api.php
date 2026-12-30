@@ -86,6 +86,41 @@ curl -X POST -H "Authorization: Bearer nfat_…" -H "Content-Type: application/j
      -d '{"titulo": "Comprar papel"}' https://www.ejemplo.com/api/v1/notas
 BASH, 'bash') ?>
 
+	<h3 id="nftables">API de las nftables</h3>
+	<p><code>nfTableApi</code> publica las tablas de <a href="nftables.php">Admin → nftables</a> que usted elija, sin escribir un handler por ruta. Valida con las reglas de cada tabla.</p>
+	<?= docCode(<<<'PHP'
+// crouter.php
+$api = new nfApi('v1');
+nfTableApi::register($api, [
+    'clientes' => ['read', 'create', 'update'],
+    'productos' => ['read'],
+    'pedidos' => [
+        'actions' => ['read', 'create', 'update', 'delete'],
+        // Filtro obligatorio; como función se evalúa ya autenticado. Al crear, sus valores se guardan.
+        'match' => function () { global $user; return ['empresa' => $user->empresa]; },
+    ],
+], ['groups' => ['admins', 'nftables']]);   // grupos del dueño del token (estos son los predeterminados)
+PHP) ?>
+	<table class="table compact">
+		<thead><tr><th>Ruta</th><th>Scope</th><th></th></tr></thead>
+		<tbody>
+			<tr><td><code>GET /api/v1/nftables</code></td><td><code>nftables:read</code></td><td>Tablas publicadas.</td></tr>
+			<tr><td><code>GET /api/v1/nftables/{tabla}/schema</code></td><td><code>nftables:read</code></td><td>Campos, tipos, opciones y acciones.</td></tr>
+			<tr><td><code>GET /api/v1/nftables/{tabla}</code></td><td><code>nftables:read</code></td><td><code>q</code>, <code>filter[campo]=valor</code>, <code>filter[campo][gte]=valor</code> (<code>eq ne gt gte lt lte</code>), <code>sort=-campo</code>, <code>page</code>, <code>per_page</code>.</td></tr>
+			<tr><td><code>GET /api/v1/nftables/{tabla}/{id}</code></td><td><code>nftables:read</code></td><td>Un registro.</td></tr>
+			<tr><td><code>POST /api/v1/nftables/{tabla}</code></td><td><code>nftables:write</code></td><td>Crea; <code>201</code> con el registro.</td></tr>
+			<tr><td><code>PATCH /api/v1/nftables/{tabla}/{id}</code></td><td><code>nftables:write</code></td><td>Cambia solo los campos enviados; <code>null</code> borra el valor.</td></tr>
+			<tr><td><code>DELETE /api/v1/nftables/{tabla}/{id}</code></td><td><code>nftables:write</code></td><td><code>204</code>.</td></tr>
+		</tbody>
+	</table>
+	<?= docCode(<<<'BASH'
+curl -X POST -H "Authorization: Bearer nfat_…" -H "Content-Type: application/json" \
+     -d '{"nombre": "Ana Ruiz", "alta": "2026-12-29", "direccion": {"ciudad": "Saltillo"}}' \
+     https://www.ejemplo.com/api/v1/nftables/clientes
+# 422 si algo no es válido: {"error": {"code": "validation_failed", "details": {"nombre": "Requerido."}}}
+BASH, 'bash') ?>
+	<p>Solo salen los campos declarados en la tabla, menos los que parecen credenciales (<code>password</code>, <code>token</code>, <code>hash</code>…). Archivos, mapas, HTML y campos de solo lectura no se pueden escribir. Desde PHP, <code>nfTableStore::open('clientes')</code> ofrece lo mismo: <code>find()</code>, <code>search()</code>, <code>create()</code>, <code>update()</code> y <code>delete()</code>, sin revisar permisos.</p>
+
 	<h3>Tokens</h3>
 	<p>Cada usuario crea los suyos en <a href="/account/apitokens">/account/apitokens</a> (aparece en Mi cuenta cuando el sitio declara rutas): nombre, scopes de los que declaró el <code>crouter.php</code> (o todos), y caducidad de 30, 90 o 365 días o sin caducidad. El token (<code>nfat_</code> + 48 caracteres) se muestra una sola vez; en la colección <code>nfapitokens</code> solo queda su sha256, los últimos 4 caracteres, el último uso y la IP. Revocar es inmediato.</p>
 	<p><code>$config['api_tokens_group']</code> limita quién puede crearlos (un grupo; vacío = cualquier usuario con sesión). Desde código:</p>

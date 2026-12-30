@@ -149,6 +149,12 @@
                     "description": "Admin → nftables: lista, alta y edición de una colección sin código, con Select AJAX, autocompletar y datos embebidos."
                 },
                 {
+                    "file": "prompt.php",
+                    "title": "nfPrompt: asistente con IA",
+                    "icon": "mif-mic",
+                    "description": "Prompt escrito o dictado para la IA del sitio, que consulta las nftables y propone cambios que el usuario confirma."
+                },
+                {
                     "file": "datasetpdo.php",
                     "title": "Databinding SQL (PDO)",
                     "icon": "mif-database",
@@ -185,9 +191,9 @@
                 },
                 {
                     "file": "speech.php",
-                    "title": "Texto a voz",
+                    "title": "Voz: lectura y dictado",
                     "icon": "mif-volume-high",
-                    "description": "speak() y nfSpeech: leer texto con las voces del navegador, desde PHP, JavaScript o un botón."
+                    "description": "speak() y nfSpeech: leer texto y dictar con el navegador, desde PHP, JavaScript o un botón."
                 },
                 {
                     "file": "xspreadsheet.php",
@@ -539,6 +545,27 @@
             "category": "datos",
             "doc": "tablefia.php",
             "summary": "Consultas en lenguaje natural convertidas en pipelines de MongoDB por Claude, con campos y valores inferidos de una muestra y consultas guardadas como ejemplo."
+        },
+        {
+            "class": "nfPrompt",
+            "file": "includes/class.nfPrompt.php",
+            "category": "datos",
+            "doc": "prompt.php",
+            "summary": "Prompt con IA y dictado: conversa, consulta las nftables y propone altas, cambios y bajas que el usuario confirma."
+        },
+        {
+            "class": "nfTableStore",
+            "file": "includes/class.nfTableStore.php",
+            "category": "backend",
+            "doc": "api.php",
+            "summary": "Registros de una nftable desde PHP: buscar, crear, modificar y borrar con las reglas de sus campos."
+        },
+        {
+            "class": "nfTableApi",
+            "file": "includes/class.nfTableApi.php",
+            "category": "backend",
+            "doc": "api.php",
+            "summary": "API REST de las nftables elegidas por el sitio, con scopes, filtros y paginación."
         },
         {
             "class": "nfTableSchema",

@@ -887,9 +887,9 @@ class TablefIA
     }
 
     /**
-     * $match obligatorio y $unset de campos ocultos de una colección.
+     * $match obligatorio, lista cerrada de campos ('only') y $unset de campos ocultos de una colección.
      *
-     * @param array{match?: array<string, mixed>, hidden?: list<string>} $options
+     * @param array{match?: array<string, mixed>, only?: list<string>, hidden?: list<string>} $options
      * @return list<array<string, mixed>>
      */
     private static function restrictions(array $options): array
@@ -897,6 +897,10 @@ class TablefIA
         $stages = [];
         if (!empty($options['match'])) {
             $stages[] = ['$match' => $options['match']];
+        }
+        // 'only': lista cerrada de campos (la usa nfPrompt con los de una nftable); lo demás no llega a la IA.
+        if (!empty($options['only'])) {
+            $stages[] = ['$project' => array_fill_keys(array_values((array) $options['only']), 1)];
         }
         if (!empty($options['hidden'])) {
             $stages[] = ['$unset' => array_values((array) $options['hidden'])];

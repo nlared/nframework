@@ -11,7 +11,7 @@ if ($nframework->isAjax()) {
 }
 ?>
 <div class="container">
-	<?= docHeader('Texto a voz', '<code>speak()</code> y <code>nfSpeech</code> leen texto con las voces del navegador (<a href="https://developer.mozilla.org/es/docs/Web/API/SpeechSynthesis" target="_blank" rel="noopener">Web Speech API</a>). No requiere servicios ni llaves, y ya está cargado en toda página con <code>usecommon</code>.') ?>
+	<?= docHeader('Voz: lectura y dictado', '<code>speak()</code> y <code>nfSpeech</code> leen texto con las voces del navegador (<a href="https://developer.mozilla.org/es/docs/Web/API/SpeechSynthesis" target="_blank" rel="noopener">Web Speech API</a>). No requiere servicios ni llaves, y ya está cargado en toda página con <code>usecommon</code>.') ?>
 
 	<h3>Probar</h3>
 	<textarea id="vozTexto" data-role="textarea">Hola, esto es nframework. Este texto se lee con la voz que elija.</textarea>
@@ -87,6 +87,24 @@ JS, 'javascript') ?>
 			<tr><td><code>interrupt</code></td><td>false</td><td>Detener lo que se esté leyendo; si no, el texto espera su turno.</td></tr>
 		</tbody>
 	</table>
+
+	<h3>Dictado</h3>
+	<p>Un botón con <code>data-nf-dictate</code> escribe en el campo indicado lo que el usuario dice; al pulsarlo de nuevo, o al hacer una pausa, termina.</p>
+	<div class="d-flex"><textarea id="dictado" data-role="textarea" placeholder="Pulse el micrófono y hable"></textarea>
+	<button type="button" class="button ml-2" data-nf-dictate="#dictado" title="Dictar" aria-label="Dictar"><span class="mif-mic"></span></button></div>
+	<?= docCode(<<<'JS'
+<button type="button" class="button" data-nf-dictate="#notas" data-lang="es-MX">Dictar</button>
+<!-- data-continuous: no termina con las pausas -->
+
+nfSpeech.canListen;                    // false en Firefox: el botón se oculta solo
+nfSpeech.listen({
+    lang: 'es-MX',
+    onresult: function (texto, final) { },
+    onend: function (error) { }        // null si terminó bien; 'not-allowed', 'no-speech', 'network'...
+});
+nfSpeech.stopListening();
+JS, 'javascript') ?>
+	<p>Requiere HTTPS y permiso de micrófono. Chrome y Edge envían el audio a su servicio de reconocimiento: no lo use para datos que no deban salir del equipo. <a href="prompt.php"><code>nfPrompt</code></a> ya lo incluye.</p>
 
 	<h3>Límites</h3>
 	<ul>

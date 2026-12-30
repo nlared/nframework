@@ -7,8 +7,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../../nframework/js/speech.js'), 'utf8');
 
-function load({supported = true, voices = [], ready = true} = {}) {
-	const env = {spoken: [], cancels: 0, listeners: {click: [], keydown: []}, target: null, now: 0, voiceEvents: new Set()};
+function load({supported = true, voices = [], ready = true, dictation = false} = {}) {
+	const env = {spoken: [], cancels: 0, listeners: {click: [], keydown: [], DOMContentLoaded: []}, target: null, now: 0, voiceEvents: new Set()};
 	const synth = {
 		speaking: false, pending: false,
 		getVoices: () => (ready ? voices : []),
@@ -19,7 +19,18 @@ function load({supported = true, voices = [], ready = true} = {}) {
 		removeEventListener: (n, f) => env.voiceEvents.delete(f)
 	};
 	const window = supported ? {speechSynthesis: synth, SpeechSynthesisUtterance: function (text) { this.text = text; }} : {};
+	if (dictation) {
+		window.webkitSpeechRecognition = function () {
+			env.rec = this;
+			this.start = () => { this.started = true; };
+			this.stop = this.abort = () => this.onend();
+		};
+	}
+	window.Event = function (type) { this.type = type; };
+	window.toast = (text) => { env.toast = text; };
 	const document = {
+		readyState: 'loading',
+		querySelectorAll: () => env.dictateButtons || [],
 		addEventListener: (n, f) => env.listeners[n].push(f),
 		querySelector: () => env.target
 	};
@@ -31,12 +42,13 @@ function load({supported = true, voices = [], ready = true} = {}) {
 	env.last = () => env.spoken[env.spoken.length - 1];
 	env.end = () => { const u = env.last(); synth.speaking = false; u.onstart(); u.onend(); };
 	env.fail = (error) => { synth.speaking = false; env.last().onerror({error}); };
-	env.click = (button) => env.listeners.click.forEach((f) => f({target: {closest: () => button || null}}));
+	env.click = (button) => env.listeners.click.forEach((f) => f({target: {closest: (s) => (button && ('data-nf-dictate' in button.attrs) === s.includes('dictate') ? button : null)}}));
 	return env;
 }
 function fakeButton(attrs) {
 	return {attrs, active: false, getAttribute: (k) => attrs[k] ?? null, setAttribute: (k, v) => { attrs[k] = v; },
-		classList: {add() { this.on = true; }, remove() { this.on = false; }, on: false}};
+		classList: {add() { this.on = true; }, remove() { this.on = false; }, contains() { return this.on; }, on: false},
+		hasAttribute: (k) => k in attrs, style: {}};
 }
 const es = {name: 'Mónica', lang: 'es-ES', voiceURI: 'monica'};
 const mx = {name: 'Paulina', lang: 'es_MX', voiceURI: 'paulina'};
@@ -138,6 +150,44 @@ const tests = {
 		e.click(c); assert.equal(e.last().text, 'Contenido');
 		e.click(b); assert.ok(!c.classList.on); assert.ok(b.classList.on);
 		e.end(); assert.ok(!b.classList.on);
+	},
+	'dictado: agrega al texto del campo y sustituye los resultados parciales'() {
+		const e = load({dictation: true});
+		const events = [];
+		e.target = {value: 'Hola ', dispatchEvent: (ev) => events.push(ev.type)};
+		const b = fakeButton({'data-nf-dictate': '#x', 'data-lang': 'en-US'});
+		e.window.speak('leyendo');
+		e.click(b);
+		assert.ok(e.rec.started && b.classList.on && e.window.nfSpeech.isListening());
+		assert.ok(!e.window.nfSpeech.isSpeaking());
+		assert.equal(e.rec.lang, 'en-US');
+		const r = (text, isFinal) => Object.assign([{transcript: text}], {isFinal});
+		e.rec.onresult({results: [r('bue', false)]});
+		e.rec.onresult({results: [r('buenos días', true), r(' a todos', false)]});
+		assert.equal(e.target.value, 'Hola buenos días a todos');
+		e.click(b);
+		assert.ok(!b.classList.on && !e.window.nfSpeech.isListening());
+		assert.deepEqual(events, ['input', 'input', 'change']);
+		e.rec.onresult({results: [r('tarde', true)]});   // después de terminar no debe escribir
+		assert.equal(e.target.value, 'Hola buenos días a todos');
+	},
+	'dictado: sin permiso de micrófono avisa'() {
+		const e = load({dictation: true});
+		e.target = {value: '', dispatchEvent() {}};
+		const b = fakeButton({'data-nf-dictate': '#x'});
+		e.click(b);
+		e.rec.onerror({error: 'not-allowed'}); e.rec.onend();
+		assert.ok(/micrófono/.test(e.toast)); assert.ok(!b.classList.on);
+	},
+	'dictado: sin soporte oculta los botones'() {
+		const e = load();
+		const b = fakeButton({'data-nf-dictate': '#x'});
+		e.dictateButtons = [b];
+		e.listeners.DOMContentLoaded.forEach((f) => f());
+		assert.equal(b.hidden, true);
+		let error;
+		e.window.nfSpeech.listen({onend: (x) => { error = x; }});
+		assert.equal(error, 'not-supported');
 	},
 	'sin soporte avisa al callback'() {
 		const e = load({supported: false});

@@ -59,6 +59,7 @@ class nfSiteLayout
         'nframework/templates' => [true, false, 'plantillas Twig de las rutas integradas'],
         'nframework/css/nframework.css' => [true, false, 'tema (tokens --nf-*)'],
         'nframework/js/webauthn.js' => [true, false, 'llaves de acceso (nfWebAuthn)'],
+        'nframework/js/speech.js' => [true, false, 'texto a voz y dictado (speak(), nfSpeech)'],
         'nframework/upgrade.php' => [true, false, 'migraciones por CLI (las usa Admin → Actualizar)'],
         'admin/common2.php' => [true, false, 'panel de administración'],
         'upgrades' => [true, false, 'migraciones de datos del framework'],

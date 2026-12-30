@@ -1,0 +1,15 @@
+/* nfPrompt (includes/class.nfPrompt.php). Los valores de respaldo cubren 'modern_css' => false. */
+.nfprompt { border: 1px solid var(--nf-line, #ddd); border-radius: var(--nf-radius-lg, 8px); padding: .75rem; background: var(--nf-surface, transparent); }
+.nfprompt-log { max-height: 60vh; overflow-y: auto; }
+.nfprompt-msg { margin: 0 0 .75rem; padding: .5rem .75rem; border-radius: var(--nf-radius, 6px); overflow-wrap: anywhere; }
+.nfprompt-msg p { margin: 0; white-space: pre-wrap; }
+.nfprompt-user { margin-left: 15%; background: var(--nf-accent-soft, rgb(42 120 214 / .12)); }
+.nfprompt-error { color: var(--nf-danger, #d33a3a); }
+.nfprompt-scroll { overflow: auto; max-height: 24rem; margin-top: .5rem; }
+.nfprompt-op { margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--nf-line, #ddd); }
+.nfprompt-old { text-decoration: line-through; opacity: .65; }
+.nfprompt-actions { margin-top: .5rem; display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.nfprompt-bar { display: flex; gap: .5rem; align-items: flex-end; }
+.nfprompt-text { flex: 1; min-width: 0; resize: vertical; padding: .5rem; font: inherit; color: inherit; background: transparent;
+	border: 1px solid var(--nf-line, #ccc); border-radius: var(--nf-radius, 6px); }
+[data-nf-dictate].active { background: var(--nf-danger, #d33a3a); color: #fff; }

@@ -21,6 +21,11 @@ Ver `docs/upgrades.php`.
 
 # Sin publicar
 
+## 2026-12-29 — Prompt con IA, dictado y API de nftables
+
+- Nuevos `nfPrompt` (`docs/prompt.php`), `nfTableApi` y `nfTableStore` (`docs/api.php`), y botones `data-nf-dictate`
+  (`docs/speech.php`). Nada se activa solo: el sitio elige qué tablas publica y con qué acciones. No hay que cambiar código.
+
 ## 2026-12-28 — Texto a voz: opciones, cola y botones
 
 - `speak()` se movió del JS de `$javas` a `/nframework/js/speech.js` (clave `'100speech'` de `$nframework->jss`) y acepta

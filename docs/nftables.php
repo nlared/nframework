@@ -67,6 +67,9 @@ $porCampo = array_column($campos, null, 'field');
 	<p>Es lo que guarda el editor; también se puede crear desde código (por ejemplo en un instalador). Al leerlo, <code>nfTableSchema::normalizeFields()</code> acepta los documentos viejos (tipos en minúsculas como <code>inputtext</code>, <code>required: "1"</code>) y <a href="databinding.php"><code>$dataset-&gt;tonfTables()</code></a> registra los controles de una página.</p>
 	<?= docCode(json_encode(['nfcollection' => 'pedidos', 'singular' => 'Pedido', 'plural' => 'Pedidos', 'nfdescription' => 'Pedidos de venta', 'nffields' => $campos], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'json') ?>
 
+	<h3>Desde otros sistemas y con IA</h3>
+	<p><a href="api.php#nftables"><code>nfTableApi</code></a> publica las tablas elegidas como API REST, y <a href="prompt.php"><code>nfPrompt</code></a> permite consultarlas y modificarlas hablando con la IA. Ambos validan con las reglas de los campos (<code>nfTableStore</code>).</p>
+
 	<h3>nfTableSchema desde PHP</h3>
 	<table class="table compact">
 		<tbody>
