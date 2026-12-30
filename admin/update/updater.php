@@ -537,6 +537,7 @@ $updCsrf = csrfToken((string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '')
                     <button class="button" onclick="updGitStatus()"><span class="mif-loop2"></span> Actualizar estado</button>
                     <button class="button" onclick="updRun('git_fetch', {}, updGitStatus)"><span class="mif-download"></span> Fetch</button>
                     <button class="button primary" onclick="updConfirm('¿Actualizar el código con git pull (--ff-only)?', 'git_pull', {migrate: updMigrateFlag()}, updAfterUpdate)"><span class="mif-cloud-download"></span> Pull</button>
+                    <button class="button success" onclick="updPush()" title="Sube los commits locales a origin; la rama de destino se puede cambiar abajo, en «Push»"><span class="mif-cloud-upload"></span> Push</button>
                     <button class="button alert" onclick="updForce()" title="Deja el código igual que el remoto aunque Pull no pueda"><span class="mif-warning"></span> Forzar actualización</button>
                 </div>
                 <label class="d-block mb-2" title="Ejecuta upgrades/*.php pendientes con el código recién descargado">
@@ -617,7 +618,7 @@ $updCsrf = csrfToken((string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '')
                         <datalist id="upd-branches"></datalist>
                         <small class="text-muted">Vacía: la rama actual. Con otro nombre, los commits se suben a esa rama de origin (se crea si no existe) y la copia local sigue en la suya. También la usa «Commit y Push».</small>
                     </div>
-                    <div class="cell-md-4"><button class="button" onclick="updPush()"><span class="mif-cloud-upload"></span> Push <span id="upd-push-count"></span></button></div>
+                    <div class="cell-md-4"><button class="button success" onclick="updPush()"><span class="mif-cloud-upload"></span> Push <span id="upd-push-count"></span></button></div>
                 </div>
                 <h6 class="mt-4">Commits pendientes por descargar</h6>
                 <pre id="upd-incoming" class="stay-on bg-light p-2"></pre>
