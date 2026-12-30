@@ -19,7 +19,7 @@ entradas.
 
 Ver `docs/upgrades.php`.
 
-# Sin publicar
+# 2026.13
 
 ## 2026-12-30 — Actualizar: push a otra rama e inicio de sesión en GitHub
 
