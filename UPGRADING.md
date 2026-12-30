@@ -19,7 +19,7 @@ entradas.
 
 Ver `docs/upgrades.php`.
 
-# Sin publicar
+# 2026.12
 
 ## 2026-12-29 — nfPrompt: la propuesta dice qué registro cambia
 
