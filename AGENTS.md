@@ -70,7 +70,7 @@ Antes de cambiar algo que vive en el framework, decida dónde va:
   editarlos.
 
 Publicar: el código del framework se sube desde **Admin → Actualizar framework** (`/admin/update/`: commit de los
-archivos elegidos y push; pide usuario y token si el remoto es HTTPS) o con git en la carpeta del framework. El
+archivos elegidos y push, a la rama actual o a otra; con remoto HTTPS pide usuario y token o iniciar sesión en GitHub, `nfGitHub`) o con git en la carpeta del framework. El
 código del sitio, desde **Admin → Actualizar proyecto** (`/admin/update/project.php`, mismas capacidades sobre el
 repositorio del sitio; si no tiene, lo inicia con su `.gitignore`) o con git en el sitio. Una actualización forzada
 del framework descarta los cambios locales sin commit (quedan en `git stash`): un cambio al framework que no se
@@ -420,7 +420,8 @@ includes/include.php    bootstrap: proxies/IP, config, MongoDB, listas negras, C
 includes/functions.php  helpers (caché, seguridad, Mongo, redirecciones, archivos)
 includes/class.Base.php componentes de formulario, dataset, datasetpdo, Icon, TreeView
 includes/class.*.php    User, Table, Dialog, Javas, Job, bgprocess, embededArray, XMLS, Sidebar, UIManager…
-                        nfSiteLayout (ligas, AGENTS.md/CLAUDE.md y .gitignore de un sitio), nfGit (git de Admin)
+                        nfSiteLayout (ligas, AGENTS.md/CLAUDE.md y .gitignore de un sitio), nfGit (git de Admin),
+                        nfGitHub (inicio de sesión)
 nframework/             endpoints internos: router, uploadfile, datatable, select_ajax, nfdialog/nftable,
                         OAuth (google/, facebook/, microsoft/), templates/ (Twig: basic, panda), test.php
 admin/                  panel (cada sección en su carpeta; usa admin/common2.php); admin/update/: Actualizar

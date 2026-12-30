@@ -67,6 +67,12 @@ function updCred(): ?array
     return nfGit::hasCredentials($cred) ? $cred : null;
 }
 
+/** Rama elegida para el push ('' = la actual). nfGit::push() la valida. */
+function updPushBranch(): string
+{
+    return is_string($_POST['branch'] ?? null) ? trim($_POST['branch']) : '';
+}
+
 /** git en el repositorio del módulo; $net = operación contra el remoto (usa las credenciales si llegaron). */
 function updGit(array $args, bool $net = false): array
 {
@@ -80,9 +86,9 @@ function updAuth(array $result, array $r): array
     global $updGitRepo;
     if ($r['code'] !== 0 && nfGit::isAuthError($r['output'])) {
         $remote = $updGitRepo->run(['remote', 'get-url', 'origin'])['output'];
-        $result['auth'] = nfGit::isHttpRemote($remote) ? 'https' : 'ssh';
+        $result['auth'] = nfGit::isHttpRemote($remote) || nfGitHub::repo($remote) !== null ? 'https' : 'ssh';
         $result['output'] .= $result['auth'] === 'https'
-            ? "\n\n>>> El remoto pide credenciales: escriba usuario y token en «Credenciales de git» y repita."
+            ? "\n\n>>> El remoto pide credenciales: inicie sesión en GitHub o escriba usuario y token en «Credenciales de git» y repita."
             : "\n\n>>> El remoto usa SSH: el usuario del servidor web necesita una llave SSH autorizada (deploy key),"
                 . ' o cambie origin a la URL HTTPS para usar usuario y token.';
     }
@@ -220,8 +226,9 @@ if ($nframework->isAjax()) {
                 'behind' => $st['behind'],
                 'remote' => updGit(['remote', '-v'])['output'],
                 'remoteurl' => $st['remote'],
-                'https' => nfGit::isHttpRemote($st['remote']),
+                'https' => nfGit::isHttpRemote($st['remote']) || nfGitHub::repo($st['remote']) !== null,
                 'files' => $st['files'],
+                'branches' => $updGitRepo->remoteBranches(),
                 'log' => updGit(['log', '-15', '--pretty=format:%h  %ad  %an  %s', '--date=short'])['output'],
                 'incoming' => $st['upstream'] !== '' ? updGit(['log', '--pretty=format:%h  %ad  %an  %s', '--date=short', 'HEAD..@{u}'])['output'] : '',
                 // Pull (--ff-only) no puede: sin upstream, o con commits locales que el remoto no tiene.
@@ -236,14 +243,57 @@ if ($nframework->isAjax()) {
                 is_string($_POST['author_email'] ?? null) ? $_POST['author_email'] : '');
             $result = ['success' => $r['code'] === 0, 'output' => "\$ git commit\n" . $r['output']];
             if ($r['code'] === 0 && $action === 'git_commit_push') {
-                $p = $updGitRepo->push(updCred());
+                $p = $updGitRepo->push(updCred(), updPushBranch());
                 $result = updAuth(['success' => $p['code'] === 0, 'output' => $result['output'] . "\n\n\$ git push\n" . $p['output']
                     . ($p['code'] !== 0 ? "\n\n>>> El commit quedó hecho localmente: corrija el problema y use Push." : '')], $p);
             }
             break;
         case 'git_push':
-            $p = $updGitRepo->push(updCred());
+            $p = $updGitRepo->push(updCred(), updPushBranch());
             $result = updAuth(['success' => $p['code'] === 0, 'output' => "\$ git push\n" . $p['output']], $p);
+            break;
+        case 'gh_client':
+            // Client ID (público) de la OAuth App con la que se inicia sesión por código; '' lo quita.
+            $id = is_string($_POST['client_id'] ?? null) ? trim($_POST['client_id']) : '';
+            if ($id !== '' && !nfGitHub::validClientId($id)) {
+                $result = ['success' => false, 'output' => 'Client ID inválido.'];
+                break;
+            }
+            $m->{$config['sitedb']}->configs->updateOne(['_id' => 'site'], $id === '' ? ['$unset' => ['github_client_id' => '']] : ['$set' => ['github_client_id' => $id]], ['upsert' => true]);
+            nfCacheForget(null);
+            $result = ['success' => true, 'output' => $id === '' ? 'Client ID eliminado.' : 'Client ID guardado: ya puede iniciar sesión con GitHub.'];
+            break;
+        case 'gh_user':
+        case 'gh_start':
+        case 'gh_poll':
+            // Inicio de sesión en GitHub. El token se devuelve al navegador: no se guarda en el servidor.
+            try {
+                $clientId = (string) ($config['github_client_id'] ?? '');
+                if ($action === 'gh_user') {
+                    $result = ['success' => true, 'user' => nfGitHub::user(is_string($_POST['token'] ?? null) ? trim($_POST['token']) : '')];
+                } elseif ($action === 'gh_start') {
+                    $d = nfGitHub::deviceStart($clientId);
+                    $_SESSION['nfgithub'] = ['code' => $d['device_code'], 'expires' => time() + $d['expires_in']];
+                    unset($d['device_code']);
+                    $result = ['success' => true] + $d;
+                } else {
+                    $flow = $_SESSION['nfgithub'] ?? null;
+                    if (!is_array($flow) || $flow['expires'] < time()) {
+                        throw new RuntimeException('El código caducó; pida otro.');
+                    }
+                    $r = nfGitHub::devicePoll($clientId, $flow['code']);
+                    $result = ['success' => true] + $r;
+                    if ($r['status'] === 'ok') {
+                        unset($_SESSION['nfgithub']);
+                        $result['user'] = nfGitHub::user($r['token']);
+                    }
+                }
+            } catch (RuntimeException $e) {
+                if ($action !== 'gh_user') {
+                    unset($_SESSION['nfgithub']);
+                }
+                $result = ['success' => false, 'output' => $e->getMessage()];
+            }
             break;
         case 'git_init':
             // Solo el proyecto, y solo si aún no tiene repositorio: crea el repositorio, el .gitignore con las
@@ -423,6 +473,9 @@ $nframework->metas['title'] = $updTitle;
 // Autor por omisión de los commits: el administrador con sesión.
 $updAuthorEmail = filter_var((string) ($user->email ?? ''), FILTER_VALIDATE_EMAIL) ?: (filter_var((string) $user->username, FILTER_VALIDATE_EMAIL) ?: '');
 $updAuthorName = trim((string) ($user->name ?? '')) ?: (string) $user->username;
+// Inicio de sesión en GitHub: si origin es de github.com, HTTPS o SSH.
+$updGitHub = $updGitRepo !== null ? nfGitHub::repo($updGitRepo->run(['remote', 'get-url', 'origin'])['output']) : null;
+$updGitHubClient = nfGitHub::validClientId($config['github_client_id'] ?? null) ? (string) $config['github_client_id'] : '';
 $updCsrf = csrfToken((string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH));
 ?>
 <style>
@@ -504,7 +557,31 @@ $updCsrf = csrfToken((string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '')
                     <summary><span class="mif-key"></span> Credenciales de git <span id="upd-cred-state" class="text-muted"></span></summary>
                     <p class="text-muted mt-2 mb-2">Para remotos HTTPS privados y para Push: usuario y un token de acceso personal (en GitHub, con permiso <i>Contents: write</i>).
                         No se guardan en el servidor: viajan solo en las operaciones contra el remoto (Fetch, Pull, Forzar, Push) y git las recibe por <code>GIT_ASKPASS</code>.
-                        Con remotos SSH no aplican: el usuario del servidor web necesita una llave autorizada.</p>
+                        Si <code>origin</code> es SSH de github.com, al capturarlas la operación se hace por HTTPS sin cambiar el remoto. Con otros remotos SSH no aplican: el usuario del servidor web necesita una llave autorizada.</p>
+                    <?php if ($updGitHub !== null) { ?>
+                    <div class="mb-3">
+                        <?php if ($updGitHubClient !== '') { ?>
+                            <button class="button dark" onclick="updGhLogin()"><span class="mif-github"></span> Iniciar sesión con GitHub</button>
+                        <?php } ?>
+                        <a class="button" target="_blank" rel="noopener noreferrer" href="<?= htmlspecialchars(nfGitHub::tokenUrl($updGitHub['owner'], 'nframework ' . $updGitHub['name'])) ?>"><span class="mif-key"></span> Crear token en GitHub</a>
+                        <span class="text-muted">En GitHub elija el repositorio <code><?= htmlspecialchars($updGitHub['owner'] . '/' . $updGitHub['name']) ?></code>, genere el token y péguelo abajo: el usuario se llena solo.</span>
+                        <div id="upd-gh-code" class="remark info" style="display:none">
+                            Escriba este código en <a href="https://github.com/login/device" target="_blank" rel="noopener noreferrer">github.com/login/device</a>:
+                            <code id="upd-gh-user-code" class="text-bold" style="font-size:1.5rem"></code>
+                            <button class="button small" onclick="updGhCancel()">Cancelar</button>
+                            <div class="text-muted">Esperando la autorización… Hágalo solo si usted pidió este código.</div>
+                        </div>
+                        <details class="mt-2">
+                            <summary><?= $updGitHubClient !== '' ? 'Configuración de «Iniciar sesión con GitHub»' : 'Activar el botón «Iniciar sesión con GitHub» (opcional, una sola vez)' ?></summary>
+                            <p class="text-muted mt-2 mb-2">Cree una <a href="https://github.com/settings/applications/new" target="_blank" rel="noopener noreferrer">OAuth App en GitHub</a> (nombre y URL de su sitio; como <i>callback URL</i>, la misma URL),
+                                marque <b>Enable Device Flow</b> y copie aquí su <b>Client ID</b>. Es público: no se necesita el <i>client secret</i>. El inicio de sesión da acceso a todos los repositorios de la cuenta (permiso <code>repo</code>); un token se puede limitar a uno.</p>
+                            <div class="row">
+                                <div class="cell-md-6"><input type="text" id="upd-gh-client" data-role="input" data-prepend="Client ID" value="<?= htmlspecialchars($updGitHubClient) ?>" data-nf-noautofill></div>
+                                <div class="cell-md-3"><button class="button" onclick="updGhClient()">Guardar</button></div>
+                            </div>
+                        </details>
+                    </div>
+                    <?php } ?>
                     <div class="row">
                         <div class="cell-md-4"><input type="text" id="upd-cred-user" data-role="input" data-prepend="Usuario" autocomplete="off" data-nf-noautofill></div>
                         <div class="cell-md-5"><input type="password" id="upd-cred-pass" data-role="input" data-prepend="Token" autocomplete="new-password" data-nf-noautofill></div>
@@ -530,9 +607,17 @@ $updCsrf = csrfToken((string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '')
                         <div class="cell-md-4">
                             <button class="button success" onclick="updCommit(false)"><span class="mif-checkmark"></span> Commit</button>
                             <button class="button primary" onclick="updCommit(true)"><span class="mif-upload"></span> Commit y Push</button>
-                            <button class="button" onclick="updConfirm('¿Hacer push de la rama actual a origin?', 'git_push', {}, updGitStatus)"><span class="mif-cloud-upload"></span> Push</button>
                         </div>
                     </div>
+                </div>
+                <h6 class="mt-4">Push</h6>
+                <div class="row">
+                    <div class="cell-md-8">
+                        <input type="text" id="upd-push-branch" data-role="input" data-prepend="Rama (opcional)" list="upd-branches" maxlength="200" autocomplete="off" data-nf-noautofill>
+                        <datalist id="upd-branches"></datalist>
+                        <small class="text-muted">Vacía: la rama actual. Con otro nombre, los commits se suben a esa rama de origin (se crea si no existe) y la copia local sigue en la suya. También la usa «Commit y Push».</small>
+                    </div>
+                    <div class="cell-md-4"><button class="button" onclick="updPush()"><span class="mif-cloud-upload"></span> Push <span id="upd-push-count"></span></button></div>
                 </div>
                 <h6 class="mt-4">Commits pendientes por descargar</h6>
                 <pre id="upd-incoming" class="stay-on bg-light p-2"></pre>
@@ -606,7 +691,8 @@ $updCsrf = csrfToken((string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '')
     var updNetActions = ['git_fetch', 'git_pull', 'git_force', 'git_push', 'git_commit_push'];
 
     function updEsc(s) {
-        return $('<div>').text(s == null ? '' : String(s)).html();
+        // html() no escapa las comillas, y esto también se usa dentro de atributos (data-paths, value).
+        return $('<div>').text(s == null ? '' : String(s)).html().replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
     function updPost(action, data) {
@@ -649,6 +735,67 @@ $updCsrf = csrfToken((string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '')
             }
         } catch (e) {}
         updCredState();
+    }
+
+    /** Al pegar un token de GitHub, averigua el usuario. */
+    function updGhDetect() {
+        var token = $.trim($('#upd-cred-pass').val());
+        if (!$('#upd-gh-code').length || $('#upd-cred-user').val() || !/^(github_pat_|gh[a-z]_)\w{20,}$/.test(token)) return;
+        updPost('gh_user', {token: token}).done(function (r) {
+            if (r.success) updGhSignedIn(r.user, token); else toast(r.output);
+        });
+    }
+
+    function updGhSignedIn(user, token) {
+        $('#upd-cred-user').val(user);
+        $('#upd-cred-pass').val(token);
+        updCredSave();
+        toast('Sesión de GitHub: ' + user);
+    }
+
+    var updGhTimer = null;
+
+    function updGhCancel() {
+        clearTimeout(updGhTimer);
+        updGhTimer = null;
+        $('#upd-gh-code').hide();
+    }
+
+    function updGhLogin() {
+        updGhCancel();
+        updPost('gh_start').done(function (r) {
+            if (!r.success) { $('#upd-output').text(r.output); toast(r.output); return; }
+            $('#upd-gh-user-code').text(r.user_code);
+            $('#upd-gh-code').show();
+            updGhWait(r.interval);
+        });
+    }
+
+    function updGhWait(seconds) {
+        var timer = updGhTimer = setTimeout(function () {
+            updPost('gh_poll').done(function (r) {
+                if (updGhTimer !== timer) return;   // se canceló o se pidió otro código
+                if (r.success && r.status !== 'ok') { updGhWait(r.interval || seconds); return; }
+                updGhCancel();
+                if (r.success) updGhSignedIn(r.user, r.token); else { $('#upd-output').text(r.output); toast(r.output); }
+            }).fail(function () {
+                if (updGhTimer === timer) updGhWait(seconds);
+            });
+        }, seconds * 1000);
+    }
+
+    function updGhClient() {
+        updRun('gh_client', {client_id: $.trim($('#upd-gh-client').val())}).done(function (r) {
+            if (r.success) location.reload();
+        });
+    }
+
+    function updPushBranch() {
+        return $.trim($('#upd-push-branch').val());
+    }
+
+    function updPush() {
+        updConfirm('¿Hacer push de los commits locales a ' + (updPushBranch() ? 'la rama «' + updPushBranch() + '» de origin' : 'la rama actual en origin') + '?', 'git_push', {branch: updPushBranch()}, updGitStatus);
     }
 
     function updCredClear() {
@@ -739,6 +886,9 @@ $updCsrf = csrfToken((string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '')
             $('#upd-aheadbehind').html(r.ahead + ' / ' + (r.behind > 0 ? '<span class="fg-red text-bold">' + r.behind + '</span>' : r.behind));
             $('#upd-remote').text(r.remote);
             updRenderFiles(r.files || []);
+            $('#upd-push-branch').attr('placeholder', r.branch);
+            $('#upd-push-count').text(r.ahead > 0 ? '(' + r.ahead + ')' : '');
+            $('#upd-branches').html((r.branches || []).map(function (b) { return '<option value="' + updEsc(b) + '"></option>'; }).join(''));
             if (!r.https) $('#upd-cred-state').text('— el remoto no es HTTPS');
             $('#upd-incoming').text(r.incoming || 'Nada pendiente (usa Fetch para consultar el remoto).');
             $('#upd-log').text(r.log);
@@ -769,12 +919,13 @@ $updCsrf = csrfToken((string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '')
         var msg = $.trim($('#upd-commit-msg').val());
         if (!paths.length) { toast('Seleccione al menos un archivo'); return; }
         if (!msg) { toast('Escriba el mensaje del commit'); $('#upd-commit-msg').trigger('focus'); return; }
-        var question = '¿Commit de ' + paths.length + ' archivo(s)' + (push ? ' y push a origin' : '') + '?' +
+        var question = '¿Commit de ' + paths.length + ' archivo(s)' + (push ? ' y push a origin' + (updPushBranch() ? ', rama «' + updPushBranch() + '»' : '') : '') + '?' +
             <?= json_encode($updScope === 'framework' && !$updSingle ? "\n\nEs el framework compartido: el cambio llega a todos los sitios que lo usan." : '') ?>;
         if (!confirm(question)) return;
         updRun(push ? 'git_commit_push' : 'git_commit', {
             paths: paths,
             message: msg,
+            branch: push ? updPushBranch() : '',
             author_name: $('#upd-author-name').val(),
             author_email: $('#upd-author-email').val()
         }, updGitStatus).done(function (r) {
@@ -842,6 +993,7 @@ $updCsrf = csrfToken((string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '')
             updCredLoad();
             $('#upd-cred-user, #upd-cred-pass').on('input', updCredState);
             $('#upd-cred-remember').on('change', updCredSave);
+            $('#upd-cred-pass').on('change', updGhDetect);
             updGitStatus();
         }
         if ($('#upd-composer').length) updComposerInfo();

@@ -49,14 +49,15 @@ class nfGit
 
     /**
      * Entorno de git: sin prompts, safe.directory del repositorio (pertenece a otro usuario que el del servidor
-     * web) y, con credenciales, GIT_ASKPASS y helpers desactivados.
+     * web) y, con credenciales, GIT_ASKPASS y helpers desactivados. Con credenciales, un remoto SSH de github.com se
+     * usa por HTTPS solo en esa ejecución: el servidor web no suele tener llave SSH y así el token basta.
      *
      * @param array{user?: string, pass?: string}|null $cred
      * @return array<string, string>
      */
     public function env(?array $cred = null): array
     {
-        $config = ['safe.directory' => $this->dir];
+        $config = [['safe.directory', $this->dir]];
         $env = [
             'PATH' => getenv('PATH') ?: '/usr/local/bin:/usr/bin:/bin',
             'HOME' => $this->home,
@@ -67,13 +68,13 @@ class nfGit
             $env['GIT_ASKPASS'] = $this->askpass();
             $env['NF_GIT_USER'] = (string) $cred['user'];
             $env['NF_GIT_PASS'] = (string) $cred['pass'];
+            $config[] = ['url.https://github.com/.insteadOf', 'git@github.com:'];
+            $config[] = ['url.https://github.com/.insteadOf', 'ssh://git@github.com/'];
         }
         $env['GIT_CONFIG_COUNT'] = (string) count($config);
-        $i = 0;
-        foreach ($config as $key => $value) {
+        foreach ($config as $i => [$key, $value]) {
             $env['GIT_CONFIG_KEY_' . $i] = $key;
             $env['GIT_CONFIG_VALUE_' . $i] = $value;
-            $i++;
         }
         return $env;
     }
@@ -248,23 +249,43 @@ class nfGit
     }
 
     /**
-     * Push de la rama actual a origin (con -u si aún no tiene upstream).
+     * Push de los commits actuales a origin. Nunca fuerza: si la rama remota tiene commits que esta copia no, git lo
+     * rechaza.
      *
      * @param array{user?: string, pass?: string}|null $cred
+     * @param string $branch Rama de origin a la que se suben ('' = la actual, con -u si aún no tiene upstream). Si es
+     *        otra, se crea si no existe y la rama local y su upstream no cambian.
      * @return array{code: int, output: string}
      */
-    public function push(?array $cred = null): array
+    public function push(?array $cred = null, string $branch = ''): array
     {
         $st = $this->status();
-        if (!self::validBranch($st['branch']) || $st['branch'] === 'HEAD') {
-            return ['code' => 1, 'output' => 'No hay una rama actual a la que hacer push (HEAD separado).'];
+        $target = $branch !== '' ? $branch : $st['branch'];
+        if ($branch === '' && ($target === '' || $target === 'HEAD')) {
+            return ['code' => 1, 'output' => 'No hay una rama actual a la que hacer push (HEAD separado): indique la rama.'];
         }
-        $args = $st['upstream'] === '' ? ['push', '-u', 'origin', $st['branch']] : ['push', 'origin', 'HEAD:refs/heads/' . $st['branch']];
+        if (!self::validBranch($target) || $target === 'HEAD' || $this->run(['check-ref-format', '--branch', $target])['code'] !== 0) {
+            return ['code' => 1, 'output' => 'Nombre de rama inválido.'];
+        }
+        $args = $st['upstream'] === '' && $target === $st['branch'] ? ['push', '-u', 'origin', $target] : ['push', 'origin', 'HEAD:refs/heads/' . $target];
         $r = $this->run($args, $cred);
-        if ($r['code'] !== 0 && $st['upstream'] !== '' && $st['behind'] > 0) {
-            $r['output'] .= "\n\n>>> El remoto tiene commits que esta copia no: use Pull antes de Push.";
+        if ($r['code'] !== 0 && preg_match('/non-fast-forward|fetch first/', $r['output'])) {
+            $r['output'] .= $target === $st['branch']
+                ? "\n\n>>> El remoto tiene commits que esta copia no: use Pull antes de Push."
+                : "\n\n>>> La rama {$target} del remoto tiene commits que esta copia no: use otro nombre de rama.";
         }
         return $r;
+    }
+
+    /**
+     * Ramas conocidas de origin (las del último fetch).
+     *
+     * @return list<string>
+     */
+    public function remoteBranches(): array
+    {
+        $r = $this->run(['for-each-ref', '--format=%(refname:lstrip=3)', 'refs/remotes/origin']);
+        return $r['code'] !== 0 ? [] : array_values(array_filter(explode("\n", $r['output']), fn($b) => $b !== 'HEAD' && self::validBranch($b)));
     }
 
     /**

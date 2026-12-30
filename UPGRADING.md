@@ -19,6 +19,21 @@ entradas.
 
 Ver `docs/upgrades.php`.
 
+# Sin publicar
+
+## 2026-12-30 — Actualizar: push a otra rama e inicio de sesión en GitHub
+
+- Admin → Actualizar framework / proyecto: rama opcional para Push y «Commit y Push», enlace para crear el token de
+  GitHub con sus permisos y «Iniciar sesión con GitHub» (`docs/upgrades.php`). No hay que cambiar código.
+- Corregido: «Commit» y «Commit y Push» no hacían nada (la lista de archivos se perdía en la página).
+- Con usuario y token capturados, un `origin` SSH de github.com se usa por HTTPS en esa operación; el remoto no cambia.
+
+## 2026-12-30 — nfPrompt y TablefIA: consultas de modelos pequeños
+
+- Se aceptan consultas de la IA con comillas simples o claves sin comillas; se validan con las mismas reglas.
+- La IA recibe un ejemplo de totales por registro relacionado con las tablas del sitio, y el rechazo de un `$lookup`
+  dice qué relaciones existen y en qué orden va.
+
 # 2026.12
 
 ## 2026-12-29 — nfPrompt: la propuesta dice qué registro cambia

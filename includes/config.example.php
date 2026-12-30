@@ -135,6 +135,7 @@ switch ($_SERVER['HTTP_HOST'] ?? 'localhost') {
 
             // --- Otras opcionales ---------------------------------------------------------------------
             // 'github_token' => '',      // Admin → Update (repositorio privado)
+            // 'github_client_id' => '',  // Admin → Actualizar: OAuth App con «Enable Device Flow» (también desde el panel)
             // 'session_key' => '',       // Se genera solo en MongoDB la primera vez; no lo ponga aquí salvo
             //                            // que varios sitios deban compartir los tokens ?uid=.
         ];

@@ -55,9 +55,9 @@ class NfGitTest extends TestCase
         $this->assertStringNotContainsString('s3cr3t', (string) file_get_contents($env['GIT_ASKPASS']), 'el script no guarda secretos');
         $keys = [];
         for ($i = 0; $i < (int) $env['GIT_CONFIG_COUNT']; $i++) {
-            $keys[$env['GIT_CONFIG_KEY_' . $i]] = $env['GIT_CONFIG_VALUE_' . $i];
+            $keys[] = [$env['GIT_CONFIG_KEY_' . $i], $env['GIT_CONFIG_VALUE_' . $i]];
         }
-        $this->assertSame(['safe.directory' => '/tmp/repo'], $keys);
+        $this->assertSame(['safe.directory', '/tmp/repo'], $keys[0]);
         // Ninguna variable vacía: proc_open las descarta y git fallaría con "missing config value".
         $this->assertNotContains('', $env);
         $this->assertSame(['-c', 'credential.helper='], \nfGit::credentialArgs(['user' => 'ana', 'pass' => 's3cr3t']));
@@ -85,6 +85,12 @@ class NfGitTest extends TestCase
         $r = $git->run(['config', '--get-all', 'credential.helper'], ['user' => 'ana', 'pass' => 's3cr3t']);
         $this->assertSame(0, $r['code'], $r['output']);
         $this->assertSame('', $r['output']);
+
+        // Un remoto SSH de GitHub va por HTTPS solo cuando hay token; origin no cambia.
+        foreach (['git@github.com:a/b.git', 'ssh://git@github.com/a/b.git'] as $url) {
+            $this->assertSame('https://github.com/a/b.git', $git->run(['ls-remote', '--get-url', $url], ['user' => 'ana', 'pass' => 's3cr3t'])['output']);
+            $this->assertSame($url, $git->run(['ls-remote', '--get-url', $url])['output']);
+        }
         exec('rm -rf ' . escapeshellarg($dir));
     }
 
@@ -109,5 +115,55 @@ class NfGitTest extends TestCase
         $this->assertSame(1, $git->commit(['no-existe.txt'], 'x', 'Ana', 'ana@ejemplo.com')['code']);
         $this->assertSame(1, $git->commit(['b.txt'], '   ', 'Ana', 'ana@ejemplo.com')['code']);
         exec('rm -rf ' . escapeshellarg($dir));
+    }
+
+    public function testPushToCurrentOrOtherBranch(): void
+    {
+        if (trim((string) shell_exec('command -v git')) === '') {
+            $this->markTestSkipped('git no está instalado');
+        }
+        $base = sys_get_temp_dir() . '/nfgit-push-' . bin2hex(random_bytes(4));
+        mkdir($base . '/copia', 0700, true);
+        $remote = new \nfGit($base, sys_get_temp_dir());
+        $remote->run(['init', '-q', '--bare', $base . '/remoto.git']);
+        $git = new \nfGit($base . '/copia', sys_get_temp_dir());
+        $git->run(['init', '-q', '-b', 'main']);
+        $git->run(['remote', 'add', 'origin', $base . '/remoto.git']);
+        $commit = function (string $text) use ($git, $base): string {
+            file_put_contents($base . '/copia/a.txt', $text);
+            $this->assertSame(0, $git->commit(['a.txt'], 'feat: ' . $text, 'Ana', 'ana@ejemplo.com')['code']);
+            return $git->run(['rev-parse', 'HEAD'])['output'];
+        };
+        $at = fn (string $branch) => $git->run(['ls-remote', 'origin', 'refs/heads/' . $branch])['output'];
+
+        // Otra rama antes que la actual: se crea sin convertirse en el upstream.
+        $one = $commit('uno');
+        $r = $git->push(null, 'propuesta/uno');
+        $this->assertSame(0, $r['code'], $r['output']);
+        $this->assertStringStartsWith($one, $at('propuesta/uno'));
+        $this->assertSame('', $git->status()['upstream']);
+
+        $this->assertSame(0, $git->push()['code']);
+        $this->assertSame('origin/main', $git->status()['upstream']);
+
+        $two = $commit('dos');
+        $this->assertSame(0, $git->push(null, 'propuesta/dos')['code']);
+        $this->assertStringStartsWith($two, $at('propuesta/dos'));
+        $this->assertStringStartsWith($one, $at('main'), 'la rama actual del remoto no cambia');
+        $this->assertSame('main', $git->status()['branch']);
+        $this->assertSame(['main', 'propuesta/dos', 'propuesta/uno'], $git->remoteBranches());
+
+        // Nunca fuerza: una rama remota con otros commits se rechaza y queda igual.
+        $git->run(['reset', '-q', '--hard', $one]);
+        $commit('tres');
+        $r = $git->push(null, 'propuesta/dos');
+        $this->assertNotSame(0, $r['code']);
+        $this->assertStringContainsString('use otro nombre de rama', $r['output']);
+        $this->assertStringStartsWith($two, $at('propuesta/dos'));
+
+        foreach (['-f', '+main', 'a:b', 'a..b', 'HEAD', 'x.lock', 'a b', 'fin/'] as $bad) {
+            $this->assertSame('Nombre de rama inválido.', $git->push(null, $bad)['output'], $bad);
+        }
+        exec('rm -rf ' . escapeshellarg($base));
     }
 }
