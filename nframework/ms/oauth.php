@@ -140,6 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && !isset($_GET['code']) && !isset($_GE
 				$_SESSION['user'] = (string)$useroauth->_id;
 			}
 			// Con 2FA activo se pide el código antes de iniciar la sesión.
+			User::loginMethodAdd($_SESSION['user'], 'microsoft');
 			nfTwofaChallenge($_SESSION['user']);
 			session_write_close();
 			if (!empty($_SESSION['login_redirect'])) {
@@ -152,6 +153,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && !isset($_GET['code']) && !isset($_GE
 				exit;
 			}
 			header('Location: /');
+		} elseif (!User::loginCanCreate('microsoft')) {
+			$_SESSION['login_error'] = $nframework->language['login_method_noaccount'];
+			header('Location: /account/login');
 		} else {
 			if (strpos($jsonAccessTokenPayload['preferred_username'], '@uadec.edu.mx') !== false) {
 				$newid = new MongoDB\BSON\ObjectID();
@@ -163,6 +167,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && !isset($_GET['code']) && !isset($_GE
 					'username' => $jsonAccessTokenPayload['preferred_username']
 				]);
 				$_SESSION['user'] = (string)$newid;
+				User::loginMethodAdd($_SESSION['user'], 'microsoft');
 				header('Location: /');
 				echo '<a href="/">Presiona aqui para continuar</a>';
 			} else {

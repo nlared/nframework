@@ -1,0 +1,30 @@
+<style>
+    body {
+        background: url("/img/bg-1.jpg") bottom right no-repeat;
+        background-size: cover;
+    }
+
+    .dark-side {
+        body {
+            background: url("/img/bg-2.jpg") bottom right no-repeat;
+            background-size: cover;
+        }
+    }
+
+    .formbox {
+        inset: 0;
+        margin: auto;
+    }
+</style>
+<div class="box shadow-large-extra bg-glassmorphism fg-white bd-white formbox" style="max-width:480px">
+    <div class="h3 text-weight-7 border-bottom bd-white pb-2">{{lng['passkey_title']}}</div>
+    <div class="remark warning fg-black">{{lng['passkey_setup_required']}}</div>
+    <p>{{lng['passkey_info']}}</p>
+    {% if passkeys %}
+    {% include 'passkeyadd.html' %}
+    {% else %}
+    <div class="remark alert fg-black">{{lng['passkey_setup_unavailable']}}</div>
+    {% endif %}
+    <div class="border-top bd-white pt-4 mt-4"><a class="fg-white" href="/account/logout">{{lng['logout_link']}}</a></div>
+</div>
+{{nframework['themeSwitcher']|raw}}

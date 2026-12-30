@@ -370,6 +370,10 @@ Dentro de rutas está además `$twig` (plantillas de `nframework/templates`). **
   `/account/webauthn`, colección `webauthn`). Una llave cuenta como 2FA: para saber si un usuario tiene segundo factor use
   `nfWebAuthn::hasPasskeys($user->info)` además de `twofa_secret`, y en un login propio llame `nfTwofaChallenge()`.
   Quedan ligadas al dominio de `$config['url']`. Ver `docs/passkeys.php`.
+- **Inicio de sesión obligatorio**: `$config['login_methods']` (Admin → Sitio) o `users.login_methods` (Admin → Usuarios, sustituye
+  al del sitio) exigen `password`, `passkey`, `google`, `facebook` o `microsoft`; `include.php` lo revisa en cada petición. Un login
+  propio llama `User::loginMethodAdd((string) $id, 'password')` junto con `$_SESSION['user']` (`User::authenticate()` ya lo
+  hace); si no, esas sesiones se cierran cuando haya una regla. Ver `docs/user.php`.
 - **IA**: `nfAI::json($selector, $sistema, $mensaje, $jsonSchema, $opciones)` → `['data', 'usage', 'model']` y
   `nfAI::text($selector, $sistema, $mensaje, $opciones)` → `['text', 'usage', 'model']` con los proveedores de Admin → IA
   (Anthropic por SDK; OpenAI, Gemini y compatibles —Ollama, LM Studio, vLLM, OpenRouter...— por HTTP). Selector: `''`

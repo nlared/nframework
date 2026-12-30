@@ -67,6 +67,28 @@ $otro = new User(['username' => 'ana@ejemplo.com']);
 if (!empty($otro->_id)) { /* existe */ }
 PHP) ?>
 
+	<h3>Inicio de sesión obligatorio</h3>
+	<p>Se puede exigir con qué se entra: contraseña, <a href="passkeys.php">llave de acceso</a>, Google, Facebook o Microsoft (<code>User::LOGIN_METHODS</code>). Se elige para todos en Admin → Sitio (<code>$config['login_methods']</code>) o para una persona en Admin → Usuarios (campo <code>login_methods</code>), y lo de la persona <b>sustituye</b> a lo del sitio. Basta uno de los marcados; sin marcar ninguno se admite cualquiera.</p>
+	<ul>
+		<li><code>include.php</code> lo revisa en cada petición: quien entró de otra forma vuelve a <code>/account/login</code> con un aviso (AJAX recibe 403). También alcanza a las sesiones que ya estaban abiertas.</li>
+		<li>La llave de acceso usada como segundo paso cuenta: quien debe entrar con ella puede escribir su contraseña y confirmar con la llave.</li>
+		<li>Con <b>solo</b> llave de acceso, quien aún no tiene entra una vez con otro método y queda en <code>/account/passkey-setup</code> hasta registrarla. En ese primer inicio basta su contraseña: pídale que lo haga pronto.</li>
+		<li>Admin no deja elegir un método sin configurar, apagar uno que es obligatorio ni guardar una regla que lo dejaría fuera a usted.</li>
+		<li>Si nadie puede entrar: <code>'login_methods_disable' => true</code> en <code>config.php</code> suspende la regla.</li>
+		<li>Los tokens de la <a href="api.php">API</a> no cambian.</li>
+	</ul>
+	<?= docCode(<<<'PHP'
+<?php
+// Inicio de sesión propio del sitio: anote con qué se identificó. User::authenticate() ya anota 'password'.
+$_SESSION['user'] = (string) $id;
+User::loginMethodAdd((string) $id, 'password');
+nfTwofaChallenge($_SESSION['user']);
+
+$user->loginMethods();                          // métodos que se le exigen; [] = cualquiera
+$user->loginMethodStatus();                     // ok | enroll (debe registrar una llave) | denied
+User::loginMethodsUsed((string) $user->_id);    // con qué se identificó en esta sesión
+PHP) ?>
+
 	<h3>Rutas de cuenta incluidas</h3>
 	<p><code>/account/login</code>, <code>/account/signup</code> (con activación por correo), <code>/account/forgot</code> y <code>/account/reset</code>, <code>/account/twofa</code> (TOTP), <code>/account/profile</code>, <code>/account/sessions</code> y <code>/account/logout</code>. Ver <a href="routes.php">Rutas</a>.</p>
 	<h3>Mi cuenta (/account/)</h3>

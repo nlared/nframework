@@ -250,6 +250,7 @@ $email = new inputText(siteTextOptions('email', ['dataset' => &$dataset, 'patter
 $canregister = new inputcheckbox(['dataset' => &$dataset, 'field' => 'canregister', 'caption' => 'Permitir que los visitantes creen su propia cuenta']);
 $twofarequired = new inputcheckbox(['dataset' => &$dataset, 'field' => 'twofa_required', 'caption' => 'Requerir la verificación en dos pasos (2FA) a todos los usuarios']);
 $webauthn = new inputcheckbox(['dataset' => &$dataset, 'field' => 'webauthn', 'caption' => 'Permitir llaves de acceso (passkeys): huella, rostro, PIN o llave física']);
+$loginmethods = new inputCheckBoxs(['dataset' => &$dataset, 'field' => 'login_methods', 'caption' => 'Inicio de sesión obligatorio (sin marcar ninguno se admite cualquiera):<br>', 'options' => User::LOGIN_METHODS]);
 $passwordmask = new inputText(siteTextOptions('passwordmask', ['dataset' => &$dataset, 'caption' => 'Expresión regular para contraseñas:', 'default' => '/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,}$/', 'required' => true]));
 
 /* ---------- Correo saliente (SMTP) ---------- */
@@ -303,6 +304,15 @@ if ($nframework->isAjax()) {
 		$result = ['error' => 'Formulario caducado, recargue la página.'];
 	} elseif ($op === 'save') {
 		$error = siteConfigError($data, $timezones, $themes, $pdfConverters);
+		if ($error === '') {
+			// Métodos de inicio de sesión: que existan y que quien guarda no se quede fuera.
+			$passkeys = !empty($data['webauthn']) && is_string($data['url'] ?? null) && parse_url($data['url'], PHP_URL_HOST) != '';
+			$available = User::loginMethodsAvailable($config, $passkeys);
+			$chosen = User::loginMethodsList($data['login_methods'] ?? null);
+			$own = User::loginMethodsList($user->info['login_methods'] ?? null) !== [] || !empty($config['login_methods_disable']);
+			$error = User::loginMethodsError($chosen, $available, $own ? null : User::loginMethodsUsed((string) $user->_id))
+				?: (!$passkeys && in_array('passkey', User::loginMethodsByUser(), true) ? User::loginMethodsOffError($available, ['passkey']) : '');
+		}
 		if ($error === '') {
 			try {
 				$error = $dataset->save();
@@ -462,6 +472,9 @@ JS, 'ready');
 			</div>
 			<div class="row">
 				<div class="cell"><?= $webauthn ?><?= siteHelp('Cada usuario registra las suyas en <code>/account/security</code> y entra sin contraseña; cumplen el 2FA obligatorio. Requiere HTTPS y la <b>URL pública</b> de arriba: las llaves quedan ligadas a ese dominio (' . (nfWebAuthn::rpId() !== '' ? '<code>' . htmlspecialchars(nfWebAuthn::rpId()) . '</code>' : '<b>falta configurarla</b>') . ') y dejan de servir si cambia.' . (class_exists(\Webauthn\CredentialRecord::class) ? '' : ' <b>Falta la librería: ejecute Composer → Install en Actualizar framework.</b>')) ?></div>
+			</div>
+			<div class="row">
+				<div class="cell"><?= $loginmethods ?><?= siteHelp('Quien entre de otra forma no pasa, y las sesiones abiertas de otra forma se cierran en su siguiente página. Google, Facebook y Microsoft se configuran en <a href="auths.php">OAuth</a>. Con solo «Llave de acceso», quien aún no tiene entra con su contraseña una vez y debe registrarla. Admin → Usuarios puede asignar otros métodos a una persona. Si nadie puede entrar, ponga <code>\'login_methods_disable\' => true</code> en <code>config.php</code>.') ?></div>
 			</div>
 			<div class="row">
 				<div class="cell"><?= $passwordmask ?><?= siteHelp('Expresión regular PHP con delimitadores. Ejemplo: <code>/^(?=.*[A-Za-z])(?=.*\d).{' . NF_PASSWORD_MIN_LENGTH . ',}$/</code> exige letras, números y al menos ' . NF_PASSWORD_MIN_LENGTH . ' caracteres.') ?></div>

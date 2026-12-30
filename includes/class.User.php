@@ -79,6 +79,7 @@ class User implements ArrayAccess
     /**
      * Autentica por usuario (sin distinguir mayúsculas) y contraseña.
      * Si el hash almacenado es legado (sha512 sin sal) se migra a password_hash().
+     * Anota 'password' como método demostrado en la sesión (loginMethodAdd()).
      *
      * @global MongoDB\Client $m
      * @global class_config $config
@@ -105,7 +106,253 @@ class User implements ArrayAccess
         if (password_needs_rehash((string) $stored, PASSWORD_DEFAULT)) {
             $m->{$config['sitedb']}->users->updateOne(['_id' => $doc['_id']], ['$set' => ['password' => nfPasswordHash($password)]]);
         }
+        self::loginMethodAdd((string) $doc['_id'], 'password');
         return new User(['_id' => $doc['_id']]);
+    }
+
+    /**
+     * Formas de iniciar sesión que se pueden exigir (Admin → Sitio y Admin → Usuarios).
+     */
+    public const LOGIN_METHODS = [
+        'password' => 'Usuario y contraseña',
+        'passkey' => 'Llave de acceso (passkey)',
+        'google' => 'Google',
+        'facebook' => 'Facebook',
+        'microsoft' => 'Microsoft',
+    ];
+
+    /**
+     * Lista de métodos a partir de lo guardado por inputCheckBoxs (['google' => true]) o de una lista (['google']).
+     *
+     * @param mixed $value
+     * @return list<string> claves de LOGIN_METHODS; [] = cualquiera
+     */
+    public static function loginMethodsList($value): array
+    {
+        if ($value instanceof ArrayObject) {
+            $value = $value->getArrayCopy();
+        }
+        $value = is_array($value) ? $value : [];
+        $chosen = array_is_list($value) ? $value : array_keys(array_filter($value, fn($v) => $v === true || $v === 'on'));
+        return array_values(array_filter(array_keys(self::LOGIN_METHODS), fn($k) => in_array($k, $chosen, true)));
+    }
+
+    /**
+     * Métodos con los que este usuario puede entrar: los suyos (login_methods, Admin → Usuarios) sustituyen a los
+     * del sitio ($config['login_methods'], Admin → Sitio). $config['login_methods_disable'] en config.php suspende
+     * la regla, para recuperar el acceso si nadie puede entrar.
+     *
+     * @global class_config $config
+     * @return list<string> vacía = cualquiera
+     */
+    public function loginMethods(): array
+    {
+        global $config;
+        if (!empty($config['login_methods_disable'])) {
+            return [];
+        }
+        return self::loginMethodsList($this->info['login_methods'] ?? null) ?: self::loginMethodsList($config['login_methods'] ?? null);
+    }
+
+    /**
+     * Regla del método obligatorio, sin sesión ni configuración global.
+     *
+     * @param list<string> $allowed métodos permitidos; [] = cualquiera
+     * @param list<string> $used métodos demostrados en esta sesión
+     * @param bool $hasPasskeys tiene una llave de acceso útil en este sitio
+     * @return 'ok'|'enroll'|'denied' enroll = solo se admite llave de acceso y aún no tiene: debe registrarla
+     */
+    public static function loginMethodStatusFor(array $allowed, array $used, bool $hasPasskeys): string
+    {
+        if ($allowed === [] || array_intersect($allowed, $used) !== []) {
+            return 'ok';
+        }
+        return $allowed === ['passkey'] && !$hasPasskeys ? 'enroll' : 'denied';
+    }
+
+    /**
+     * Estado del usuario ante el método de inicio de sesión obligatorio. include.php lo revisa en cada petición.
+     *
+     * @return 'ok'|'enroll'|'denied'
+     */
+    public function loginMethodStatus(): string
+    {
+        return self::loginMethodStatusFor(
+            $this->loginMethods(),
+            self::loginMethodsUsed((string) ($this->info['_id'] ?? '')),
+            nfWebAuthn::hasPasskeys((array) $this->info)
+        );
+    }
+
+    /**
+     * Anota en la sesión que el usuario demostró su identidad con $method. User::authenticate(), las llaves de acceso
+     * y los inicios por OAuth ya lo hacen; un inicio de sesión propio del sitio lo llama junto con $_SESSION['user'].
+     *
+     *   $_SESSION['user'] = (string) $id;
+     *   User::loginMethodAdd((string) $id, 'password');
+     *
+     * @param string $userId
+     * @param string $method clave de LOGIN_METHODS
+     * @return void
+     */
+    public static function loginMethodAdd(string $userId, string $method): void
+    {
+        // Ligado al usuario: lo que demostró una cuenta no vale para otra que entre en la misma sesión.
+        $_SESSION['login_methods'] = [
+            'user' => $userId,
+            'methods' => array_values(array_unique([...self::loginMethodsUsed($userId), $method])),
+        ];
+    }
+
+    /**
+     * Métodos que el usuario demostró en esta sesión.
+     *
+     * @param string $userId
+     * @return list<string>
+     */
+    public static function loginMethodsUsed(string $userId): array
+    {
+        $s = $_SESSION['login_methods'] ?? null;
+        return $userId !== '' && is_array($s) && ($s['user'] ?? '') === $userId ? (array) $s['methods'] : [];
+    }
+
+    /**
+     * Métodos que el sitio puede atender con la configuración dada.
+     *
+     * @param array<string, mixed>|ArrayAccess<string, mixed> $config
+     * @param bool $passkeys llaves de acceso activadas y con dominio
+     * @return list<string>
+     */
+    public static function loginMethodsAvailable($config, bool $passkeys): array
+    {
+        $out = $passkeys ? ['password', 'passkey'] : ['password'];
+        foreach (['google', 'facebook', 'microsoft'] as $p) {
+            if (!empty($config[$p . '_oauth_client_enable']) && !empty($config[$p . '_oauth_client_id'])) {
+                $out[] = $p;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Métodos exigidos a algún usuario en particular (Admin → Usuarios).
+     *
+     * @global MongoDB\Client $m
+     * @global class_config $config
+     * @return list<string>
+     */
+    public static function loginMethodsByUser(): array
+    {
+        global $m, $config;
+        $users = $m->{$config['sitedb']}->users;
+        return array_values(array_filter(
+            array_keys(self::LOGIN_METHODS),
+            fn($k) => $users->findOne(['login_methods.' . $k => true], ['projection' => ['_id' => 1]]) !== null
+        ));
+    }
+
+    /**
+     * Qué ofrece /account/login. Con métodos obligatorios en el sitio se muestran esos y los que tenga asignados algún
+     * usuario; la página no sabe todavía quién va a entrar.
+     *
+     * @param list<string> $site métodos del sitio; [] = cualquiera
+     * @param list<string> $byUser resultado de loginMethodsByUser()
+     * @return array{restricted: bool, methods: list<string>} restricted = hay alguna regla en uso
+     */
+    public static function loginMethodsOffered(array $site, array $byUser): array
+    {
+        return [
+            'restricted' => $site !== [] || $byUser !== [],
+            'methods' => $site === [] ? array_keys(self::LOGIN_METHODS) : self::loginMethodsList([...$site, ...$byUser]),
+        ];
+    }
+
+    /**
+     * loginMethodsOffered() con la configuración del sitio (en caché).
+     *
+     * @global class_config $config
+     * @return array{restricted: bool, methods: list<string>}
+     */
+    public static function loginOffer(): array
+    {
+        global $config;
+        if (!empty($config['login_methods_disable'])) {
+            return self::loginMethodsOffered([], []);
+        }
+        $byUser = nfCacheRemember('login_methods_users', nfCacheTtl(), fn() => self::loginMethodsByUser());
+        return self::loginMethodsOffered(self::loginMethodsList($config['login_methods'] ?? null), $byUser);
+    }
+
+    /**
+     * true si un visitante sin cuenta puede crearla con $method. Mientras no haya métodos obligatorios los inicios por
+     * OAuth crean la cuenta como siempre; con ellos respeta el registro abierto y los métodos del sitio.
+     *
+     * @global class_config $config
+     * @param string $method clave de LOGIN_METHODS
+     * @return bool
+     */
+    public static function loginCanCreate(string $method): bool
+    {
+        global $config;
+        if (!self::loginOffer()['restricted']) {
+            return true;
+        }
+        $site = self::loginMethodsList($config['login_methods'] ?? null);
+        // Con solo llave de acceso la cuenta nace con contraseña y registra la llave al entrar.
+        return !empty($config['canregister'])
+            && ($site === [] || in_array($method, $site, true) || ($method === 'password' && $site === ['passkey']));
+    }
+
+    /**
+     * Revisa los métodos que un administrador quiere exigir, para que nadie quede fuera por un descuido.
+     *
+     * @param list<string> $chosen métodos elegidos
+     * @param list<string> $available métodos que el sitio puede atender
+     * @param list<string>|null $used métodos con los que entró el administrador, si la regla se aplicará a él
+     * @return string '' si se puede guardar
+     */
+    public static function loginMethodsError(array $chosen, array $available, ?array $used = null): string
+    {
+        if ($chosen === []) {
+            return '';
+        }
+        $off = array_diff($chosen, $available);
+        if ($off !== []) {
+            return 'Active y configure primero: ' . self::loginMethodsText($off) . '.';
+        }
+        if ($used !== null && array_intersect($chosen, $used) === []) {
+            return 'Esta regla se aplicaría también a usted y cerraría su sesión. Entre primero con: ' . self::loginMethodsText($chosen)
+                . (in_array('passkey', $chosen, true) ? ' (o registre una llave de acceso en /account/security)' : '') . '.';
+        }
+        return '';
+    }
+
+    /**
+     * Impide apagar un método que el sitio o algún usuario tiene como obligatorio.
+     *
+     * @param list<string> $available métodos que quedarían disponibles
+     * @param list<string> $required métodos exigidos por el sitio o por usuario
+     * @return string '' si se puede guardar
+     */
+    public static function loginMethodsOffError(array $available, array $required): string
+    {
+        $off = array_diff($required, $available);
+        return $off === [] ? '' : 'No se puede desactivar ' . self::loginMethodsText($off)
+            . ': el sitio o algún usuario lo tiene como inicio de sesión obligatorio (Admin → Sitio o Admin → Usuarios).';
+    }
+
+    /**
+     * Nombres de los métodos para mostrar, en el idioma del usuario si existe.
+     *
+     * @global class_nframework $nframework
+     * @param array<string> $methods
+     * @return string
+     */
+    public static function loginMethodsText(array $methods): string
+    {
+        global $nframework;
+        $lng = $nframework->language ?? [];
+        return implode(', ', array_map(fn($k) => $lng['login_method_' . $k] ?? self::LOGIN_METHODS[$k] ?? $k, $methods));
     }
 
     /**
@@ -388,7 +635,8 @@ class User implements ArrayAccess
     }
 
     /**
-     * Rutas que un usuario con 2FA pendiente puede abrir: la activación, salir y recursos de la plantilla.
+     * Rutas que un usuario con 2FA pendiente (o que debe registrar una llave de acceso) puede abrir: la activación,
+     * salir y recursos de la plantilla.
      *
      * @param string $path ruta de la petición (sin query)
      * @return bool

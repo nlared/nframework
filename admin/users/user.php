@@ -20,6 +20,7 @@ $password = new inputText(['id' => 'password', 'name' => 'password', 'type' => '
 $username = new inputText(['dataset' => &$dataset, 'field' => 'username', 'caption' => $nframework->language['username'] . ':', 'required' => true, 'prepend' => '<span class="mif-user"></span>']);
 $disabled = new inputCheckbox(['dataset' => &$dataset, 'field' => 'disabled', 'caption' => 'Cuenta deshabilitada (no puede entrar)']);
 $twofarequired = new inputCheckbox(['dataset' => &$dataset, 'field' => 'twofa_required', 'caption' => 'Requerir la verificación en dos pasos (2FA) a este usuario']);
+$loginmethods = new inputCheckBoxs(['dataset' => &$dataset, 'field' => 'login_methods', 'caption' => 'Inicio de sesión obligatorio para este usuario:<br>', 'options' => User::LOGIN_METHODS]);
 
 // Usuario editado (vacío si todavía no existe). El secreto del 2FA nunca se muestra ni viaja al navegador.
 $target = new User(['_id' => $userId]);
@@ -144,7 +145,13 @@ if ($nframework->isAjax()) {
 		$result = ['error' => 'Formulario caducado, recargue la página.'];
 	} elseif ($op === 'save') {
 		try {
-			$result = ['error' => $dataset->save()];
+			$data = is_array($_POST['data'] ?? null) ? $_POST['data'] : [];
+			$chosen = User::loginMethodsList($data['login_methods'] ?? null);
+			$self = (string) $user->_id === $_GET['_id'] && empty($config['login_methods_disable']);
+			// A usted mismo se le aplicaría de inmediato: con lo elegido o, sin nada, con lo del sitio.
+			$error = User::loginMethodsError($chosen, User::loginMethodsAvailable($config, nfWebAuthn::enabled() && nfWebAuthn::rpId() !== ''))
+				?: ($self ? User::loginMethodsError($chosen ?: User::loginMethodsList($config['login_methods'] ?? null), array_keys(User::LOGIN_METHODS), User::loginMethodsUsed((string) $user->_id)) : '');
+			$result = ['error' => $error !== '' ? $error : $dataset->save()];
 		} catch (Exception $e) {
 			$result = ['error' => $e->getMessage()];
 		}
@@ -274,6 +281,8 @@ $csrf = csrfToken(NF_AJAX_FORM_ACTION);
 				<div class="mt-3"><?= $disabled ?></div>
 				<div class="mt-2"><?= $twofarequired ?></div>
 				<small class="nfu-muted d-block">Hasta activarla solo podrá abrir <code>/account/twofa-setup</code> o salir.<?= !empty($config['twofa_required']) ? ' El sitio ya la exige a todos (Admin → Sitio).' : '' ?></small>
+				<div class="mt-3"><?= $loginmethods ?></div>
+				<small class="nfu-muted d-block">Sin marcar ninguno aplica lo del sitio (<?= htmlspecialchars(User::loginMethodsText(User::loginMethodsList($config['login_methods'] ?? null)) ?: 'cualquiera') ?>). Lo que marque aquí lo sustituye.</small>
 				<div class="nfu-actions">
 					<button class="button success secureop" value="save"><span class="mif-floppy-disk"></span>&nbsp;<?= $nframework->language['save'] ?></button>
 				</div>

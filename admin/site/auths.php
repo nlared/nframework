@@ -61,8 +61,14 @@ $microsoft_oauth_client_enable = new inputcheckbox([
 if ($nframework->isAjax()) {
 	if ($_POST['op']=='save') {
         try {
+            // No se puede apagar un proveedor que es el inicio de sesión obligatorio del sitio o de algún usuario.
+            $data=is_array($_POST['data'] ?? null) ? $_POST['data'] : [];
+            $error=User::loginMethodsOffError(
+                User::loginMethodsAvailable($data, true),
+                array_unique([...User::loginMethodsList($config['login_methods'] ?? null), ...User::loginMethodsByUser()])
+            );
             $result=[
-                'error'=>$dataset->save(),
+                'error'=>$error !== '' ? $error : $dataset->save(),
             ];
         } catch (Exception $e) {
             $result=[

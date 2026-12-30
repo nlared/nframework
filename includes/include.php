@@ -1243,10 +1243,42 @@ if (!empty($_SESSION['user']) && is_string($_SESSION['user']) && preg_match('/^[
     if ($user->in('developers')) {
         $developermode = true;
     }
+    // Método de inicio de sesión obligatorio (Admin → Sitio o Admin → Usuarios). Se revisa en cada petición para cubrir
+    // todos los caminos de entrada y las sesiones que ya estaban abiertas cuando se configuró.
+    $nfPath = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+    $nfLoginStatus = PHP_SAPI === 'cli' ? 'ok' : $user->loginMethodStatus();
+    if ($nfLoginStatus === 'denied' && $nfPath !== '/account/logout') {
+        $nfMsg = sprintf($nframework->language['login_method_denied'], User::loginMethodsText($user->loginMethods()));
+        unset($_SESSION['user']);
+        if ($nframework->isAjax()) {
+            http_response_code(403);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['error' => $nfMsg]);
+            exit();
+        }
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && !str_starts_with($nfPath, '/account/log')) {
+            $_SESSION['login_redirect'] = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+        }
+        $_SESSION['login_error'] = $nfMsg;
+        header('Location: /account/login');
+        exit();
+    }
+    if ($nfLoginStatus === 'enroll' && $nfPath !== '/account/passkey-setup' && !User::twofaExemptPath($nfPath)) {
+        if ($nframework->isAjax()) {
+            http_response_code(403);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['error' => 'Debe registrar una llave de acceso: abra /account/passkey-setup.']);
+            exit();
+        }
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+            $_SESSION['login_redirect'] = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+        }
+        header('Location: /account/passkey-setup');
+        exit();
+    }
     // 2FA obligatorio (Admin → Sitio o Admin → Usuarios): hasta activarlo solo puede configurarlo o salir.
     // Se revisa aquí y no en el login para cubrir contraseña, OAuth, activación por correo y sesiones abiertas.
-    if (PHP_SAPI !== 'cli' && $user->twofaPending()
-        && !User::twofaExemptPath((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))) {
+    if (PHP_SAPI !== 'cli' && $nfLoginStatus !== 'enroll' && $user->twofaPending() && !User::twofaExemptPath($nfPath)) {
         if ($nframework->isAjax()) {
             http_response_code(403);
             header('Content-Type: application/json; charset=utf-8');

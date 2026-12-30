@@ -269,6 +269,85 @@ class UserTest extends TestCase
         }
     }
 
+    public function testLoginMethodsList(): void
+    {
+        $this->assertSame([], User::loginMethodsList(null));
+        $this->assertSame([], User::loginMethodsList('google'));
+        $this->assertSame(['password', 'google'], User::loginMethodsList(['google' => true, 'password' => true, 'passkey' => false, 'otro' => true]));
+        $this->assertSame(['google'], User::loginMethodsList(['google' => 'on']));
+        $this->assertSame(['passkey', 'google'], User::loginMethodsList(['google', 'passkey']));
+        $this->assertSame(['google'], User::loginMethodsList(new \MongoDB\Model\BSONDocument(['google' => true])));
+    }
+
+    public function testLoginMethodStatusFor(): void
+    {
+        $this->assertSame('ok', User::loginMethodStatusFor([], [], false));
+        $this->assertSame('ok', User::loginMethodStatusFor(['password', 'google'], ['google'], false));
+        $this->assertSame('denied', User::loginMethodStatusFor(['google'], ['password'], false));
+        $this->assertSame('denied', User::loginMethodStatusFor(['google'], [], true));
+        // Contraseña y llave como segundo paso: demostró ambas.
+        $this->assertSame('ok', User::loginMethodStatusFor(['passkey'], ['password', 'passkey'], true));
+        $this->assertSame('denied', User::loginMethodStatusFor(['passkey'], ['password'], true));
+        $this->assertSame('enroll', User::loginMethodStatusFor(['passkey'], ['password'], false));
+        // Con otra opción no se permite registrar una llave solo con la contraseña.
+        $this->assertSame('denied', User::loginMethodStatusFor(['passkey', 'google'], ['password'], false));
+    }
+
+    public function testLoginMethodsUserOverridesSite(): void
+    {
+        $original = $GLOBALS['config'];
+        try {
+            $GLOBALS['config']['login_methods'] = ['google' => true];
+            $this->assertSame(['google'], $this->getMockUser(['username' => 'ana'])->loginMethods());
+            $this->assertSame(['password'], $this->getMockUser(['username' => 'ana', 'login_methods' => ['password' => true]])->loginMethods());
+            $GLOBALS['config']['login_methods_disable'] = true;
+            $this->assertSame([], $this->getMockUser(['username' => 'ana'])->loginMethods());
+        } finally {
+            $GLOBALS['config'] = $original;
+        }
+    }
+
+    public function testLoginMethodUsedBelongsToOneUser(): void
+    {
+        try {
+            User::loginMethodAdd('a', 'password');
+            User::loginMethodAdd('a', 'passkey');
+            User::loginMethodAdd('a', 'passkey');
+            $this->assertSame(['password', 'passkey'], User::loginMethodsUsed('a'));
+            $this->assertSame([], User::loginMethodsUsed('b'));
+            $this->assertSame([], User::loginMethodsUsed(''));
+            User::loginMethodAdd('b', 'google');
+            $this->assertSame(['google'], User::loginMethodsUsed('b'));
+            $this->assertSame([], User::loginMethodsUsed('a'));
+        } finally {
+            unset($_SESSION['login_methods']);
+        }
+    }
+
+    public function testLoginMethodsOfferedAndAvailable(): void
+    {
+        $all = array_keys(User::LOGIN_METHODS);
+        $this->assertSame(['restricted' => false, 'methods' => $all], User::loginMethodsOffered([], []));
+        $this->assertSame(['restricted' => true, 'methods' => $all], User::loginMethodsOffered([], ['google']));
+        $this->assertSame(['restricted' => true, 'methods' => ['passkey', 'google']], User::loginMethodsOffered(['google'], ['passkey']));
+
+        $this->assertSame(['password'], User::loginMethodsAvailable(['google_oauth_client_enable' => true], false));
+        $this->assertSame(['password', 'passkey', 'google'], User::loginMethodsAvailable(['google_oauth_client_enable' => true, 'google_oauth_client_id' => 'x'], true));
+    }
+
+    public function testLoginMethodsAdminErrors(): void
+    {
+        $this->assertSame('', User::loginMethodsError([], ['password'], []));
+        $this->assertSame('', User::loginMethodsError(['password'], ['password'], ['password']));
+        $this->assertSame('', User::loginMethodsError(['google'], ['password', 'google']));
+        $this->assertStringContainsString('Google', User::loginMethodsError(['password', 'google'], ['password'], ['password']));
+        $this->assertStringContainsString('a usted', User::loginMethodsError(['google'], ['password', 'google'], ['password']));
+        $this->assertStringContainsString('/account/security', User::loginMethodsError(['passkey'], ['password', 'passkey'], ['password']));
+
+        $this->assertSame('', User::loginMethodsOffError(['password', 'google'], ['google']));
+        $this->assertStringContainsString('Facebook', User::loginMethodsOffError(['password'], ['facebook']));
+    }
+
     /**
      * OAuth: sin 2FA o con un id inválido nfTwofaChallenge() no toca la sesión ni redirige.
      */

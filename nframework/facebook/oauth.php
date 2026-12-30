@@ -42,6 +42,10 @@ try {
     $useroauth = $m->{$config['sitedb']}->users->findOne(['username' => $user->getEmail()]);
     if (!empty($useroauth->_id)) {
         $_SESSION['user'] = (string)$useroauth->_id;
+    } elseif (!User::loginCanCreate('facebook')) {
+        $_SESSION['login_error'] = $nframework->language['login_method_noaccount'];
+        header('Location: /account/login');
+        exit;
     } else {
         $newid = new MongoDB\BSON\ObjectID();
         $doc = [
@@ -53,6 +57,7 @@ try {
         $_SESSION['user'] = (string)$newid;
     }
     // Con 2FA activo se pide el código antes de iniciar la sesión.
+    User::loginMethodAdd($_SESSION['user'], 'facebook');
     nfTwofaChallenge($_SESSION['user']);
 
 

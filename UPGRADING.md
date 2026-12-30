@@ -19,6 +19,19 @@ entradas.
 
 Ver `docs/upgrades.php`.
 
+# Sin publicar
+
+## 2026-12-30 — Inicio de sesión obligatorio por sitio y por usuario
+
+- Admin → Sitio y Admin → Usuarios pueden exigir con qué se entra: contraseña, llave de acceso, Google, Facebook o
+  Microsoft (`docs/user.php`). Sin configurarlo todo sigue igual.
+- **Al configurarlo**, las sesiones abiertas antes de actualizar no tienen anotado con qué entraron y deben iniciar otra vez.
+- **Sitios con inicio de sesión propio**: si asigna `$_SESSION['user']` sin usar `User::authenticate()`, llame también
+  `User::loginMethodAdd((string) $id, 'password')`; de lo contrario esos usuarios no pasarán cuando haya una regla. Busque
+  `$_SESSION['user'] =` en el código del sitio (`sat/validate.php`, la entrada con e.firma, tampoco cuenta como método).
+- Con una regla en uso, Google/Facebook/Microsoft ya no crean cuentas si el registro está cerrado o el sitio no los admite.
+- Plantillas `login.html` propias: `oauths`, `password` y `signup` indican qué mostrar.
+
 # 2026.13
 
 ## 2026-12-30 — Actualizar: push a otra rama e inicio de sesión en GitHub

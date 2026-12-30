@@ -22,6 +22,7 @@
         {{lng['loginwelcome']}}
     </div>
     <form method="post" class="mt-4 mb-2">
+        {% if password %}
         <div class="form-group">
             <input type="text" name="login[username]" data-role="input" data-label="{{lng['username']}}"
                 placeholder="{{lng['usernameplaceholder']}}" data-prepend="<span class='mif-person'>" />
@@ -37,46 +38,49 @@
                 {{lng['rememberme']}} 
             </label>
         </div>
+        {% endif %}
         {% if msgError %}
         <div class="remark alert fg-black" role="alert">{{msgError}}</div>
         {% endif %}
+        {% if password %}
         <div class="form-actions border-top border-bottom bd-white pt-6 pb-6 d-flex flex-center z-1">
             <button type="submit" class="button success">{{lng['login']}}</button>
             <div class="ml-auto">
                 {{lng['forgotpassword']}} <a class="ml-1 fg-white" href="/account/forgot">{{lng['resetit']}}</a>
-                {% if config['canregister'] %}
+                {% if signup %}
                     {{lng['noaccount']}} <a class="ml-1 fg-white" href="/account/signup">{{lng['signup']}}</a>
                 {% endif %}
             </div>
         </div>
+        {% endif %}
         {% if passkey %}
         <div class="text-center mt-4">{{passkey|raw}}</div>
         {% endif %}
-        {% if config['canregister']  and (config['google_oauth_client_enable'] or config['facebook_oauth_client_enable'] or config['microsoft_oauth_client_enable'] or config['twitter_oauth_client_enable'] or config['github_oauth_client_enable']) %}
+        {% if oauths['google'] or oauths['facebook'] or oauths['microsoft'] or (signup and (config['twitter_oauth_client_enable'] or config['github_oauth_client_enable'])) %}
         <div class="d-flex flex-column flex-align-items-center">
             <div>{{lng['oruse']}}:</div>
             <div>
-                {% if config['google_oauth_client_enable'] %}
+                {% if oauths['google'] %}
                 <a href="/login-google/oauth" class="button cycle">
                     <span class="mif-google"></span>
                 </a>
                 {% endif %}
-                {% if config['facebook_oauth_client_enable'] %}
+                {% if oauths['facebook'] %}
                 <a href="/login-facebook/oauth" class="button cycle">
                     <span class="mif-facebook"></span>
                 </a>
                 {% endif %}
-                {% if config['microsoft_oauth_client_enable'] %}
+                {% if oauths['microsoft'] %}
                 <a href="/login-microsoft/oauth" class="button cycle">
                     <span class="mif-microsoft"></span>
                 </a>
                 {% endif %}
-                {% if config['twitter_oauth_client_enable'] %}
+                {% if signup and config['twitter_oauth_client_enable'] %}
                 <a href="/login-twitter/oauth" class="button cycle">
                     <span class="mif-twitter"></span>
                 </a>
                 {% endif %}
-                {% if config['github_oauth_client_enable'] %}
+                {% if signup and config['github_oauth_client_enable'] %}
                 <a href="/login-github/oauth" class="button cycle">
                     <span class="mif-github"></span>
                 </a>

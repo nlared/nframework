@@ -29,6 +29,7 @@ require 'common.php';
 		<li><b>Registrar:</b> en <code>/account/security</code>, o en <code>/account/twofa-setup</code> cuando el 2FA es obligatorio. Antes se confirma la identidad: con una llave o el código de la app si la cuenta ya tiene 2FA, o con la contraseña. La confirmación vale 10 minutos.</li>
 		<li><b>Entrar sin contraseña:</b> el botón de <code>/account/login</code>. No pide código: el dispositivo ya verificó a la persona.</li>
 		<li><b>Segundo paso:</b> quien tiene una llave también tiene 2FA. Al entrar con contraseña u OAuth, <code>/account/twofa</code> pide la llave, el código (si tiene app) o la llave de recuperación.</li>
+		<li><b>Exigirlas:</b> Admin → Sitio o Admin → Usuarios pueden pedir que se entre con llave de acceso (<a href="user.php">Usuarios</a>, «Inicio de sesión obligatorio»).</li>
 		<li><b>Recuperación:</b> con el primer factor se genera una llave de recuperación que se muestra una vez. Usarla borra la app y <b>todas</b> las llaves de acceso. Un administrador hace lo mismo en Admin → Usuarios → «Restablecer 2FA».</li>
 		<li><b>Cambio de dominio:</b> las llaves solo sirven en el dominio donde se registraron. Si cambia la URL pública dejan de contar como 2FA y hay que registrar otras. En multisitio cada sitio tiene las suyas.</li>
 	</ul>

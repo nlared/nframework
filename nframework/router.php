@@ -142,8 +142,38 @@ $router->addRoute('/main.js', function (string $route, array $p) {
 	$nframework->serveContent($js, 'text/javascript; charset=utf-8', $versioned ? 31536000 : 0, $versioned);
 }, 'GET');
 
-$router->addRoute('/account/login', function (string $route, array $p) {
+/**
+ * Imprime el formulario de /account/login con las formas de entrar que admite el sitio (User::loginOffer()).
+ */
+function nfLoginPage(string $msgError): void
+{
 	global $twig, $config, $nframework;
+	$offer = User::loginOffer();
+	$has = fn(string $method): bool => in_array($method, $offer['methods'], true);
+	// Con un método obligatorio el botón se muestra aunque el registro esté cerrado: quien ya tiene cuenta lo necesita.
+	$oauths = [];
+	foreach (['google', 'facebook', 'microsoft'] as $provider) {
+		$oauths[$provider] = !empty($config[$provider . '_oauth_client_enable']) && $has($provider)
+			&& (!empty($config['canregister']) || $offer['restricted']);
+	}
+	$nframework->usecommon = true;
+	echo $twig->load('login.html')->render([
+		'nframework' => [
+			'themeSwitcher' => $nframework->themeSwitcher()
+		],
+		'lng' => $nframework->language(),
+		'config' => $config, //TODO: Solo pasar lo necesario
+		'oauths' => $oauths,
+		// La contraseña también hace falta para registrar la primera llave de acceso y para la llave de recuperación.
+		'password' => $has('password') || $has('passkey'),
+		'signup' => !empty($config['canregister']) && User::loginCanCreate('password'),
+		'passkey' => $has('passkey') && nfWebAuthn::available() ? nfWebAuthn::button('login', (string) $nframework->language['passkey_login'], 'button info') : '',
+		'msgError' => $msgError
+	]);
+}
+
+$router->addRoute('/account/login', function (string $route, array $p) {
+	global $config, $nframework;
 	$msgError = '';
 	if (!empty($_POST['login'])) {
 		$login = $_POST['login'];
@@ -158,22 +188,7 @@ $router->addRoute('/account/login', function (string $route, array $p) {
 			nflogReset('login:' . $GLOBALS['ip']);
 			// active === false: registrada por /account/signup y aún sin confirmar el correo.
 			if ((!empty($user->disabled) && $user->disabled == true) || $user->active === false) {
-				$msgError = 'La cuenta no está activada.';
-				$nframework->usecommon = true;
-				$template = $twig->load('login.html');
-				$oauths = [
-					'google' => $config['google_oauth_client_enable'],
-					'facebook' => $config['facebook_oauth_client_enable'],
-				];
-				echo $template->render([
-					'nframework' => [
-						'themeSwitcher' => $nframework->themeSwitcher()
-					],
-					'lng' => $nframework->language(),
-					'config' => $config, //TODO: Solo pasar lo necesario
-					'oauths' => $oauths,
-					'msgError' => $msgError
-				]);
+				nfLoginPage('La cuenta no está activada.');
 				exit();
 			}
 
@@ -199,23 +214,11 @@ $router->addRoute('/account/login', function (string $route, array $p) {
 		}
 	}
 
-	$nframework->usecommon = true;
-	$template = $twig->load('login.html');
-	$oauths = [
-		'google' => $config['google_oauth_client_enable'],
-		'facebook' => $config['facebook_oauth_client_enable'],
-	];
-	echo $template->render([
-		'nframework' => [
-			'themeSwitcher' => $nframework->themeSwitcher()
-		],
-		'lng' => $nframework->language(),
-		'config' => $config, //TODO: Solo pasar lo necesario
-		'oauths' => $oauths,
-		'passkey' => nfWebAuthn::available() ? nfWebAuthn::button('login', (string) $nframework->language['passkey_login'], 'button info') : '',
-		'msgError' => $msgError
-	]);
-	//print_r($config);
+	if ($msgError === '' && is_string($_SESSION['login_error'] ?? null)) {
+		$msgError = $_SESSION['login_error'];
+	}
+	unset($_SESSION['login_error']);
+	nfLoginPage($msgError);
 }, ['GET', 'POST']);
 
 $router->addRoute('/account/twofa', function (string $route, array $p) {
@@ -231,10 +234,13 @@ $router->addRoute('/account/twofa', function (string $route, array $p) {
 		'_id' => $_SESSION['tmp_user']
 	]);
 	$hasPasskeys = nfWebAuthn::hasPasskeys($user->info);
+	// Si debe entrar con llave de acceso, el código de la app no le sirve: solo se ofrecen la llave y la recuperación.
+	$totp = !empty($user->twofa_secret)
+		&& !($hasPasskeys && $user->loginMethodStatus() === 'denied' && in_array('passkey', $user->loginMethods(), true));
 	if ($code !== '' || $recovery !== '') {
 		if (!nflogAttempt('twofa:' . $GLOBALS['ip'], 10, 900)) {
 			$msgError = 'Demasiados intentos, intente más tarde.';
-		} elseif ($code !== '' && !empty($user->twofa_secret) && TOTP::create($user->twofa_secret)->verify((string) preg_replace('/\D/', '', $code))) {
+		} elseif ($code !== '' && $totp && TOTP::create($user->twofa_secret)->verify((string) preg_replace('/\D/', '', $code))) {
 			nfCompleteLogin($user);
 		} elseif ($recovery !== '' && (!empty($user->twofa_secret) || $hasPasskeys) && User::recoveryKeyMatches($recovery, $user->twofa_recovery)) {
 			// La llave es de un solo uso: se borra junto con el 2FA (también las llaves de acceso, que pudieron
@@ -256,7 +262,7 @@ $router->addRoute('/account/twofa', function (string $route, array $p) {
 		'nframework' => [
 			'themeSwitcher' => $nframework->themeSwitcher()
 		],
-		'totp' => !empty($user->twofa_secret),
+		'totp' => $totp,
 		'passkey' => $hasPasskeys ? nfWebAuthn::button('twofa', (string) $nframework->language['passkey_use'], 'button success') : '',
 		'msgError' => $msgError,
 		'lng' => $nframework->language(),
@@ -350,6 +356,7 @@ $router->addRoute('/account/webauthn', function (string $route, array $p) {
 				return;
 			}
 			nflogReset('webauthn:' . $ip);
+			User::loginMethodAdd((string) $account->_id, 'passkey');
 			$reply(200, ['redirect' => nfStartLogin($account)]);
 			return;
 		}
@@ -390,6 +397,7 @@ $router->addRoute('/account/webauthn', function (string $route, array $p) {
 				nfWebAuthn::finishRegistration($user, $text('credential'), User::describeAgent((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')));
 				// La sesión que registró la llave ya demostró quién es: puede seguir administrando.
 				nfWebAuthn::confirm($id);
+				User::loginMethodAdd($id, 'passkey');
 				$redir = (string) ($_SESSION['login_redirect'] ?? '');
 				$_SESSION['login_redirect'] = '';
 				$out = ['redirect' => nfSafeRedirect($redir !== '' && !str_starts_with($redir, '/account/') ? $redir : '/account/security')];
@@ -484,6 +492,24 @@ $router->addRoute('/account/twofa-setup', function (string $route, array $p) {
 }, ['GET', 'POST']);
 
 /**
+ * Registro de la primera llave de acceso de quien solo puede entrar con ella (User::loginMethodStatus() = enroll).
+ * include.php lo envía aquí hasta que la registra.
+ */
+$router->addRoute('/account/passkey-setup', function (string $route, array $p) {
+	global $twig, $nframework, $user;
+	$user->requireAuth();
+	if ($user->loginMethodStatus() !== 'enroll') {
+		header('Location: /account/security');
+		exit();
+	}
+	$nframework->usecommon = true;
+	echo $twig->load('passkeysetup.html')->render([
+		'nframework' => ['themeSwitcher' => $nframework->themeSwitcher()],
+		'lng' => $nframework->language(),
+	] + nfPasskeyView($user));
+}, 'GET');
+
+/**
  * Seguridad de la cuenta: estado del 2FA, activarlo (/account/twofa-setup), desactivarlo si no es obligatorio
  * y generar una llave de recuperación nueva. Desactivar y regenerar piden un código vigente de la app o haber
  * confirmado la identidad (nfWebAuthn::confirmed()), igual que agregar o eliminar llaves de acceso.
@@ -571,6 +597,10 @@ $router->addRoute('/account/security', function (string $route, array $p) {
 
 $router->addRoute('/account/signup', function (string $route, array $p) {
 	global $twig, $config, $nframework, $m;
+	if (!User::loginCanCreate('password')) {
+		header('Location: /account/login');
+		exit();
+	}
 	$lng = $nframework->language();
 	$msgError = '';
 	if (!empty($_POST['signup']) && is_array($_POST['signup'])) {
@@ -739,6 +769,7 @@ $router->addRoute('/account/activate/', function (string $route, array $p) {
 			$user->active = true;
 			session_regenerate_id(true);
 			$_SESSION['user'] = $user->_id;
+			User::loginMethodAdd((string) $user->_id, 'password');   // la eligió al registrarse
 			session_write_close();
 			header('location: /');
 			exit();

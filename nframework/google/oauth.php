@@ -72,6 +72,10 @@ if (isset($_GET['code']) && !empty($_GET['code'])) {
             $useroauth = $m->{$config['sitedb']}->users->findOne(['username' => $profile['email']]);
             if (!empty($useroauth->_id)) {
                 $_SESSION['user'] = (string)$useroauth->_id;
+            } elseif (!User::loginCanCreate('google')) {
+                $_SESSION['login_error'] = $nframework->language['login_method_noaccount'];
+                header('Location: /account/login');
+                exit;
             } else {
                 $newid = new MongoDB\BSON\ObjectID();
                 $doc = [
@@ -83,6 +87,7 @@ if (isset($_GET['code']) && !empty($_GET['code'])) {
                 $_SESSION['user'] = (string)$newid;
             }
             // Con 2FA activo se pide el código antes de iniciar la sesión.
+            User::loginMethodAdd($_SESSION['user'], 'google');
             nfTwofaChallenge($_SESSION['user']);
             $_SESSION['oauth'] = [
                 'provider' => 'google',

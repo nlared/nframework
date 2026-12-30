@@ -83,6 +83,7 @@ switch ($_SERVER['HTTP_HOST'] ?? 'localhost') {
 
             // --- Apariencia -----------------------------------------------------------------------------
             // 'webauthn' => true,             // llaves de acceso (passkeys); también en Admin → Sitio. Requiere 'url' con https
+            // 'login_methods_disable' => true, // emergencia: suspende el inicio de sesión obligatorio de Admin → Sitio / Usuarios
             // 'modern_css' => false,          // no carga /nframework/css/nframework.css (tema moderno sobre Metro)
             // Ruta absoluta del archivo PNG del logotipo; Admin → Sitio lo sube ahí. Si el archivo no existe
             // se usa el de nframework (img/nlarednf.png). Por omisión: $_SERVER['DOCUMENT_ROOT'] . '/img/nf/logo.png'.
