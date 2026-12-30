@@ -152,4 +152,30 @@ class NfPromptTest extends TestCase
         $this->expectException(\nfApiException::class);
         \nfTableStore::matchValues(['empresa' => ['$in' => [7]]]);
     }
+
+    /** Un _id tomado de la conversación previa puede ser de otro registro: hay que consultarlo en el mismo mensaje. */
+    public function testChangesRequireReadingTheRecordFirst(): void
+    {
+        $seen = [];
+        $id = '65a000000000000000000001';
+        $change = ['accion' => 'proponer', 'operaciones' => [['op' => 'update', 'tabla' => 'clientes', 'id' => $id, 'datos' => '{"nombre":"Eva"}']]];
+        $r = \nfPrompt::answer(self::cfg(['clientes' => ['read', 'update'], 'pedidos']), self::stores(), 'Cambia a Beto', [['q' => 'Alta de Luis', 'a' => 'Aplicado: ' . $id]], self::ai([
+            $change,
+            ['accion' => 'consultar', 'tabla' => 'pedidos', 'pipeline' => '[{"$project":{"_id":1}}]', 'columnas' => ['_id']],
+            $change,
+            ['accion' => 'responder', 'respuesta' => 'No lo encontré.'],
+        ], $seen), fn () => [['_id' => $id]]);
+
+        $this->assertStringContainsString('Consulta primero en clientes', $seen[1]);
+        // Haberlo leído en otra tabla no cuenta.
+        $this->assertSame(2, substr_count($seen[3], 'Consulta primero en clientes'));
+        $this->assertSame([], $r['operations']);
+    }
+
+    public function testProposalNamesTheRecord(): void
+    {
+        $title = fn (array $doc) => (new \ReflectionMethod(\nfPrompt::class, 'recordTitle'))->invoke(null, self::stores()['clientes'], $doc);
+        $this->assertSame('Beto', $title(['_id' => 'x1', 'nombre' => 'Beto', 'api_token' => 'secreto']));
+        $this->assertSame('x1', $title(['_id' => 'x1']));
+    }
 }

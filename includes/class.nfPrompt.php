@@ -37,6 +37,8 @@ class nfPrompt
     /** Filas de una consulta que se muestran y que recibe la IA. */
     public const ROWS = 200;
     public const AI_ROWS = 50;
+    /** Ejemplo para la IA: los modelos pequeños escriben sintaxis de JavaScript si no lo ven. */
+    private const PIPELINE_EXAMPLE = '[{"$match":{"nombre":"Ana"}},{"$project":{"_id":0,"nombre":1}}]';
 
     /** @var string */
     public $id = 'nfprompt';
@@ -183,6 +185,7 @@ class nfPrompt
         }
 
         $steps = (int) $cfg['maxsteps'];
+        $read = [];
         for ($step = 1; $step <= $steps; $step++) {
             $a = self::normalizeAnswer((array) $call(self::answerSchema())['data']);
             if ($a['accion'] === 'responder') {
@@ -192,10 +195,14 @@ class nfPrompt
             try {
                 if ($a['accion'] === 'consultar') {
                     $out['table'] = self::query($cfg, $stores, $a, $query);
+                    foreach (array_slice($out['table']['rows'], 0, self::AI_ROWS) as $row) {
+                        $read[$a['tabla']] = ($read[$a['tabla']] ?? []) + array_fill_keys(array_filter($row, 'is_string'), true);
+                    }
                     $note = 'Resultado' . ($out['table']['truncated'] || count($out['table']['rows']) > self::AI_ROWS ? ' (parcial: hay más filas)' : '')
                         . ":\n<datos>\n" . self::aiRows($out['table']) . "\n</datos>";
                 } else {
                     self::assertActions($cfg, $a['operaciones']);
+                    self::assertRead($a['operaciones'], $read);
                     $out['operations'] = self::operations($stores, $a['operaciones']);
                     $out['answer'] = $a['respuesta'] !== '' ? $a['respuesta'] : 'Revise los cambios y confirme.';
                     return $out;
@@ -203,7 +210,7 @@ class nfPrompt
             } catch (nfApiException $e) {
                 $note = 'Rechazado: ' . $e->getMessage() . ($e->details !== null ? ' ' . self::json($e->details) : '');
             } catch (InvalidArgumentException | MongoDB\Driver\Exception\Exception $e) {
-                $note = 'Rechazado: ' . $e->getMessage();
+                $note = 'Rechazado: ' . $e->getMessage() . '. Corrígelo; `pipeline` es un arreglo JSON como ' . self::PIPELINE_EXAMPLE;
             }
             $content .= "\n\nPaso {$step}, hiciste: " . self::json(array_filter($a)) . "\n{$note}\n"
                 . ($step + 1 >= $steps ? 'Es el último paso: responde ahora con lo que tienes.' : 'Continúa.');
@@ -257,8 +264,10 @@ class nfPrompt
                 . "Los campos que no uses van vacíos.\n"
                 . "\n## Reglas\n"
                 . '- En `pipeline` usa solo ' . implode(', ', TablefIA::STAGES) . ". \$lookup solo en la forma {from, localField, foreignField, as} y entre tablas de arriba relacionadas por `references`.\n"
+                . '- `pipeline` es JSON estricto: un arreglo con una etapa por objeto y comillas dobles en claves y textos. Ejemplo: '
+                . self::PIPELINE_EXAMPLE . " con `columnas` [\"nombre\"].\n"
                 . "- Termina el pipeline con un \$project de campos planos cuyos nombres sean exactamente los de `columnas`, legibles para el usuario; pon \"_id\": 0 salvo que lo necesites para modificar.\n"
-                . "- Para modificar o borrar, primero consulta el registro para obtener su _id. Si hay varios candidatos o falta un dato requerido, pregunta en vez de suponer.\n"
+                . "- Para modificar o borrar, primero consulta el registro para obtener su _id (\"_id\": 1 en \$project y \"_id\" en `columnas`), aunque aparezca en la conversación previa. Si hay varios candidatos o falta un dato requerido, pregunta en vez de suponer.\n"
                 . "- En un campo con `references` va el valor de ese campo en la otra tabla: consúltalo, no lo inventes.\n"
                 . "- Formatos al escribir: date AAAA-MM-DD, datetime AAAA-MM-DDTHH:MM, time HH:MM, list como arreglo. Con `values`, usa la clave, no la etiqueta.\n"
                 . "- Las fechas se guardan en UTC tal como las ve el usuario: no conviertas zonas horarias.\n"
@@ -487,7 +496,7 @@ class nfPrompt
                     'despues' => $o['op'] === 'delete' ? '' : (($labels[$name] ?? '') ?: self::display($store, $f, $new[$name])),
                 ];
             }
-            $out[] = $o + ['titulo' => $store->singular, 'cambios' => $changes, 'huella' => self::fingerprint($before)];
+            $out[] = $o + ['titulo' => $store->singular . ($o['op'] === 'create' ? '' : ' «' . self::recordTitle($store, $before) . '»'), 'cambios' => $changes, 'huella' => self::fingerprint($before)];
         }
         return $out;
     }
@@ -540,6 +549,51 @@ class nfPrompt
                 throw new nfApiException(403, 'forbidden', 'No está permitido ' . $o['op'] . ' en ' . $o['tabla'] . '.');
             }
         }
+    }
+
+    /**
+     * Exige que los registros por modificar o borrar salgan de una consulta de este mismo mensaje: un modelo puede
+     * tomar de la conversación previa el _id de otro registro.
+     *
+     * @param list<array<string, mixed>> $operations
+     * @param array<string, array<string, bool>> $read tabla => valores de texto que la IA recibió.
+     * @return void
+     * @throws nfApiException 422
+     */
+    private static function assertRead(array $operations, array $read): void
+    {
+        foreach ($operations as $o) {
+            if ($o['op'] !== 'create' && !isset($read[$o['tabla']][$o['id']])) {
+                throw new nfApiException(422, 'not_read', 'Consulta primero en ' . $o['tabla'] . ' el registro que pidió el usuario, con su _id en `columnas`, y usa ese _id.');
+            }
+        }
+    }
+
+    /**
+     * Nombre del registro en una propuesta, para que el usuario vea cuál va a cambiar: sus dos primeros campos
+     * simples con valor, o el _id.
+     *
+     * @param nfTableStore $store
+     * @param array<string, mixed> $doc
+     * @return string
+     */
+    private static function recordTitle(nfTableStore $store, array $doc): string
+    {
+        $parts = [];
+        foreach ($store->fields as $f) {
+            $value = $doc;
+            foreach (explode('.', $f['field']) as $key) {
+                $value = is_array($value) ? ($value[$key] ?? null) : null;
+            }
+            if (isset($f['subfields']) || is_bool($value) || ($text = self::display($store, $f, $value)) === '') {
+                continue;
+            }
+            $parts[] = mb_strimwidth($text, 0, 60, '…');
+            if (count($parts) === 2) {
+                break;
+            }
+        }
+        return $parts !== [] ? implode(' · ', $parts) : (string) ($doc['_id'] ?? '');
     }
 
     /**

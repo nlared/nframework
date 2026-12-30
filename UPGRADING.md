@@ -19,6 +19,14 @@ entradas.
 
 Ver `docs/upgrades.php`.
 
+# Sin publicar
+
+## 2026-12-29 — nfPrompt: la propuesta dice qué registro cambia
+
+- Para modificar o borrar, la IA debe consultar el registro en ese mismo mensaje. Antes podía usar un `_id` de la
+  conversación previa y proponer el cambio sobre otro registro, sin que la confirmación dijera cuál era.
+- La confirmación muestra el registro («Cliente «Beto Ruiz · Guadalajara»»). No hay que cambiar código.
+
 # 2026.11
 
 ## 2026-12-29 — nftables: las opciones de los campos no se aplicaban

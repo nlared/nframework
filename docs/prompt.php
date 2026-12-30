@@ -72,6 +72,8 @@ JS, 'javascript') ?>
 		<li>Las consultas son de solo lectura, con las mismas validaciones que <a href="tablefia.php">TablefIA</a>, el <code>match</code> obligatorio y solo los campos declarados en la tabla. Los campos cuyo nombre contiene <code>password</code>, <code>token</code>, <code>hash</code>, etc. no se envían.</li>
 		<li>Los datos se validan con las reglas de la nftable (requerido, patrón, rango, opciones, que exista el registro relacionado). Archivos, mapas, HTML y campos de solo lectura no se pueden escribir así.</li>
 		<li>Los registros consultados se envían al proveedor de IA. Con datos sensibles use un modelo local o no publique esa tabla.</li>
+		<li>Para modificar o borrar, la IA debe consultar el registro en ese mismo mensaje, y la confirmación dice cuál es. Revíselo antes de confirmar: el modelo puede equivocarse.</li>
+		<li>Con modelos locales pequeños (probado con <code>qwen3:8b</code> en Ollama) use el modo JSON «objeto» en Admin → IA y <code>'effort' => 'none'</code>: con «esquema» escribía consultas inválidas y, sin tarjeta gráfica, razonar agotaba el tiempo de espera. Cada mensaje requiere varias llamadas.</li>
 		<li>La conversación se guarda solo en la sesión y se reinicia al recargar la página.</li>
 	</ul>
 	<p>Para que otros sistemas usen las mismas tablas, vea <a href="api.php#nftables">API de nftables</a>.</p>
