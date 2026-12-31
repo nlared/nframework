@@ -267,7 +267,10 @@ function processExtractedFile($file)
     if (!is_dir(dirname($destinationPath))) {
         mkdir(dirname($destinationPath), 0777, true);
     }
-    file_put_contents($destinationPath, $dom->saveXML());
+    $xmlFinal = $dom->saveXML();
+    if (@file_put_contents($destinationPath, $xmlFinal) !== strlen($xmlFinal)) {
+        throw new RuntimeException('No se pudo guardar el XML en ' . $destinationPath);
+    }
 
     $coleccion = $m->{$config['sitedb']}->sat_comprobantes;
     if ($coleccion->findOne([

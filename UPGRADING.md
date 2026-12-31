@@ -19,6 +19,19 @@ entradas.
 
 Ver `docs/upgrades.php`.
 
+# Sin publicar
+
+## 2026-12-31 — Importación de CFDI: error si no se puede guardar el XML
+
+- `processExtractedFile()` (`sat/importlib.php`) registraba el CFDI en `sat_comprobantes` aunque no se pudiera escribir
+  `comprobantes/xmls/<RFC>/<UUID>.xml` (permisos, disco lleno). Ahora lanza `RuntimeException` antes de registrarlo.
+- Afecta a los sitios que importan CFDI con `sat/importfile.php` o `satImportFile()`: en un ZIP el archivo aparece en
+  `errors` y sigue con los demás; con un XML suelto `satImportFile()` lanza la excepción. Busque `satImportFile(` y
+  `processExtractedFile(` en el código del sitio y revise que la atrape.
+- Si aparece el error, dé permiso de escritura en `comprobantes/xmls/` al usuario que importa (PHP-FPM o el worker) y
+  vuelva a importar. Los CFDI registrados antes sin su XML no se corrigen solos: importarlos otra vez guarda el archivo
+  sin duplicar el registro.
+
 # 2026.15
 
 ## 2026-12-30 — Actualizar: botón Push junto a Pull

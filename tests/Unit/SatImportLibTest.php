@@ -47,4 +47,78 @@ class SatImportLibTest extends TestCase
     $this->assertSame('', $cfdi->Impuestos);
     $this->assertSame('', $cfdi->InformacionGlobal);
   }
+
+  /**
+   * Importa un CFDI mínimo en un sitio temporal con una colección falsa.
+   *
+   * @param bool $bloqueado Pone una carpeta en la ruta del XML para que no se pueda escribir (falla incluso como root).
+   * @return array{error: ?string, insertados: int, guardado: bool}
+   */
+  private function importar(bool $bloqueado): array
+  {
+    $sitio = sys_get_temp_dir() . '/' . uniqid('satimport_', true);
+    $destino = $sitio . '/comprobantes/xmls/AAA010101AAA/uuid-1.xml';
+    mkdir($bloqueado ? $destino : $sitio . '/comprobantes', 0777, true);
+    $origen = $sitio . '/origen.xml';
+    file_put_contents($origen, '<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" Total="1160">'
+      . '<cfdi:Emisor Rfc="AAA010101AAA"/><cfdi:Complemento>'
+      . '<tfd:TimbreFiscalDigital xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" UUID="uuid-1"/>'
+      . '</cfdi:Complemento></cfdi:Comprobante>');
+
+    $coleccion = new class {
+      public int $insertados = 0;
+
+      public function findOne(...$args): mixed
+      {
+        return null;
+      }
+
+      public function insertOne($documento): object
+      {
+        $this->insertados++;
+        return new class {
+          public function getInsertedId(): string
+          {
+            return 'id';
+          }
+        };
+      }
+    };
+
+    $previos = [$GLOBALS['m'] ?? null, $GLOBALS['config'] ?? null, $_SERVER['DOCUMENT_ROOT'] ?? null];
+    $GLOBALS['m'] = (object) ['pruebas' => (object) ['sat_comprobantes' => $coleccion]];
+    $GLOBALS['config'] = ['sitedb' => 'pruebas'];
+    $_SERVER['DOCUMENT_ROOT'] = $sitio;
+    $error = null;
+    ob_start();
+    try {
+      processExtractedFile($origen);
+    } catch (\RuntimeException $e) {
+      $error = $e->getMessage();
+    } finally {
+      ob_end_clean();
+      [$GLOBALS['m'], $GLOBALS['config'], $docroot] = $previos;
+      if ($docroot === null) {
+        unset($_SERVER['DOCUMENT_ROOT']);
+      } else {
+        $_SERVER['DOCUMENT_ROOT'] = $docroot;
+      }
+      $guardado = is_file($destino);
+      delTree($sitio);
+    }
+    return ['error' => $error, 'insertados' => $coleccion->insertados, 'guardado' => $guardado];
+  }
+
+  public function testNoRegistraElCfdiSiNoSePuedeGuardarElXml(): void
+  {
+    $r = $this->importar(true);
+
+    $this->assertStringStartsWith('No se pudo guardar el XML en ', (string) $r['error']);
+    $this->assertSame(0, $r['insertados']);
+  }
+
+  public function testGuardaElXmlYRegistraElCfdi(): void
+  {
+    $this->assertSame(['error' => null, 'insertados' => 1, 'guardado' => true], $this->importar(false));
+  }
 }
