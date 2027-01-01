@@ -192,6 +192,17 @@ class baseInput
     }
 
     /**
+     * false = el control nunca envía su valor en el formulario (label, archivos): dataset->save() y datasetpdo->save()
+     * no lo validan ni tocan su campo; de lo contrario lo tomarían como vacío y lo borrarían.
+     *
+     * @return bool
+     */
+    public function submitsValue(): bool
+    {
+        return true;
+    }
+
+    /**
      * Asigna una opción después de construir: propiedad si existe, atributo HTML si no.
      *
      * @param string $option
@@ -316,7 +327,7 @@ class baseInput
                     } elseif (is_object($current) && property_exists($current, $key)) {
                         $current = $current->$key;
                     } elseif ($current instanceof \MongoDB\Model\BSONDocument) {
-                        $current = $current->$key;
+                        $current = $current[$key] ?? null;   // los campos vacíos no existen en el documento
                     } else {
                         $current = $this->default;
                     }
@@ -561,6 +572,14 @@ class baseOptions extends baseInput
  */
 class label extends baseInput
 {
+    /**
+     * @return bool
+     */
+    public function submitsValue(): bool
+    {
+        return false;
+    }
+
     /**
      * @return string HTML.
      */
@@ -2308,6 +2327,14 @@ abstract class BaseFileInput extends baseInput
     }
 
     /**
+     * @return bool
+     */
+    public function submitsValue(): bool
+    {
+        return false;
+    }
+
+    /**
      * Agrega jQuery UI y jQuery File Upload a la página.
      *
      * @global class_nframework $nframework
@@ -2801,17 +2828,25 @@ class mapmarker extends baseInput
         // $lat=($this->value['lat']!=''?$this->value['lat']:$this->startpoint['lat']);
         // $lng=($this->value['lng']!=''?$this->value['lng']:$this->startpoint['lng']);
 
-        if (empty($this->value)) {
+        $inputLat = $inputLng = '';
+        if (!empty($this->value)) {
+            if ($this->type == self::GeoJSON) {
+                $inputLng = $this->value['coordinates'][0] ?? '';
+                $inputLat = $this->value['coordinates'][1] ?? '';
+            } else {
+                $inputLat = $this->value['lat'] ?? '';
+                $inputLng = $this->value['lng'] ?? '';
+            }
+        }
+        // Sin ubicación el mapa se centra en startpoint, pero los campos van vacíos: startpoint no es la ubicación
+        // del registro y no debe guardarse como tal.
+        if (is_numeric($inputLat) && is_numeric($inputLng)) {
+            $lat = (float) $inputLat;
+            $lng = (float) $inputLng;
+        } else {
+            $inputLat = $inputLng = '';
             $lat = $this->startpoint['lat'];
             $lng = $this->startpoint['lng'];
-        } else {
-            if ($this->type == self::GeoJSON) {
-                $lng = $this->value['coordinates']['0'];
-                $lat = $this->value['coordinates']['1'];
-            } else {
-                $lat = $this->value['lat'];
-                $lng = $this->value['lng'];
-            }
         }
 
         $javas->addjs("
@@ -2836,19 +2871,51 @@ class mapmarker extends baseInput
         return '<div id="' . $this->id . '_map" style="height:' . $this->height . 'px;"></div>
 		<div class="grid' . ($this->hiddedata ? ' no-visible' : '') . '">
 			<div class="row">
-				<div class="cell-6"><input name="' . $this->name . '[lat]" id="' . $this->id . '_lat" type="text" value="' . $lat . '" ></div>
-				<div class="cell-6"><input name="' . $this->name . '[lng]" id="' . $this->id . '_lng" type="text" value="' . $lng . '" ></div>
+				<div class="cell-6"><input name="' . $this->name . '[lat]" id="' . $this->id . '_lat" type="text" value="' . $inputLat . '" ></div>
+				<div class="cell-6"><input name="' . $this->name . '[lng]" id="' . $this->id . '_lng" type="text" value="' . $inputLng . '" ></div>
 			</div>
 		</div>
 		';
     }
 
     /**
+     * @param mixed $val
+     * @return bool true si falta la latitud o la longitud.
+     */
+    private static function isBlank($val): bool
+    {
+        foreach (['lat', 'lng'] as $coord) {
+            $number = is_array($val) ? ($val[$coord] ?? null) : null;
+            if (!is_scalar($number) || trim((string) $number) === '') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Sin coordenadas solo es válido si no es obligatorio; con ellas, ambas deben ser numéricas.
+     *
+     * @param mixed $newval
+     * @return bool
+     */
+    public function is_valid($newval)
+    {
+        if (self::isBlank($newval)) {
+            return !$this->required;
+        }
+        return is_numeric(trim((string) $newval['lat'])) && is_numeric(trim((string) $newval['lng']));
+    }
+
+    /**
      * @param array{lat: mixed, lng: mixed}|mixed $val
-     * @return mixed
+     * @return mixed null si faltan coordenadas (dataset->save() quita el campo).
      */
     public function __toMongo($val)
     {
+        if (self::isBlank($val)) {
+            return null;
+        }
         return $this->type == self::GeoJSON ? ['type' => 'Point', 'coordinates' => [floatval($val['lng']), floatval($val['lat'])]] : $val;
     }
 }
@@ -2967,6 +3034,9 @@ class datasetpdo
         $errores = '';
         $post = $_POST[$this->nameprefix] ?? [];
         foreach ($this->elements as $element) {
+            if (!$element->submitsValue()) {
+                continue;
+            }
             $value = $post[$element->field] ?? null;
             if (!$element->disabled && !$element->is_valid($value)) {
                 $errores .= 'Error en:' . $element->field . '<br/>';
@@ -2979,7 +3049,7 @@ class datasetpdo
         // Consultas preparadas: antes los valores del formulario se concatenaban en el SQL.
         $changes = [];
         foreach ($this->elements as $element) {
-            if (!$element->disabled && $element->field != $this->key) {
+            if (!$element->disabled && $element->submitsValue() && $element->field != $this->key) {
                 $changes[self::identifier($element->field)] = $post[$element->field] ?? null;
             }
         }
@@ -3075,6 +3145,8 @@ class dataset
     public $allLower = false;
     /** @var list<string> Campos que no se pueden asignar como propiedad. */
     private $nfprotected;
+    /** @var array<string, string> Campos de info al leer el documento, serializados: ver infoChanges(). */
+    private $loaded = [];
     /**
      * @param baseInput $element
      * @return void
@@ -3115,6 +3187,29 @@ class dataset
             $this->info = ['_id' => $this->_id];
         }
         unset($this->info['']);
+        $this->loaded = self::fingerprint($this->info);
+    }
+
+    /**
+     * @param array<string, mixed> $info
+     * @return array<string, string> Cada campo serializado, sin _id ni nfversions.
+     */
+    private static function fingerprint(array $info): array
+    {
+        unset($info['_id'], $info['nfversions']);
+        return array_map('serialize', $info);
+    }
+
+    /**
+     * Campos que el código de la página cambió en $dataset->info desde que se leyó el documento. save() los guarda
+     * junto con los del formulario.
+     *
+     * @return array<string, mixed>
+     */
+    private function infoChanges(): array
+    {
+        $current = self::fingerprint($this->info);
+        return array_intersect_key($this->info, array_diff_assoc($current, $this->loaded));
     }
 
     /**
@@ -3141,6 +3236,7 @@ class dataset
             // findOne() devuelve null si el documento ya no existe: antes count(null) lanzaba TypeError.
             $doc = $this->collection->findOne(['_id' => $id], $this->sessionOptions());
             $this->info = $doc ? (array) $doc : ['_id' => $this->_id];
+            $this->loaded = self::fingerprint($this->info);
         }
     }
 
@@ -3334,88 +3430,88 @@ class dataset
     }
 
     /**
-     * Valida cada control con lo recibido en $_POST[nameprefix]. Si todo es válido guarda: los campos vacíos se
-     * quitan ($unset) y los demás se convierten con __toMongo(); con subcampos (punto) usa $set/$unset por campo,
-     * si no reemplaza los campos del documento con $set. Los controles disabled o backreadonly no se toman del
-     * navegador.
+     * Valida cada control con lo recibido en $_POST[nameprefix]. Si todo es válido guarda solo los campos del
+     * formulario: cada valor se convierte con __toMongo() y va en $set; los que quedan vacíos (null, '' o []) se
+     * quitan del documento con $unset. Excepciones: una casilla siempre se guarda (sin marcar = su valor falso) y un
+     * control con 'default' guarda el texto o la lista vacíos, para que el predeterminado no reaparezca.
+     * No se tocan los controles disabled, backreadonly ni los que no envían valor (submitsValue()).
      *
-     * @global mixed $result
      * @return string|false false si se guardó; texto HTML con los campos inválidos si no.
      * @throws Exception Si un control ligado no tiene field.
      */
     public function save()
     {
-        global $result;
-        $options = [];
         $errores = '';
-        $punto = false;
-        $changes = [];
+        $post = $_POST[$this->nameprefix] ?? [];
+        $elements = array_filter($this->elements, static fn($element) => $element->submitsValue());
 
-        if (!empty($this->mongo_session)) {
-            $options['session'] = $this->mongo_session;
-        }
-        if (!empty($this->nftable)) {
-            $nftableenable = true;
-        }
-        foreach ($this->elements as $element) {
+        foreach ($elements as $element) {
             // Se validan los campos editables (antes solo se validaban los deshabilitados).
-            if (!$element->disabled && !$element->is_valid($_POST[$this->nameprefix][$element->field] ?? null)) {
+            if (!$element->disabled && !$element->is_valid($post[$element->field] ?? null)) {
                 $errores .= 'Error en:' . $element->field . '<br/>';
             } else {
-                $element->value = $_POST[$this->nameprefix][$element->field] ?? null;
+                $element->value = $post[$element->field] ?? null;
             }
         }
-        if (empty($errores)) {
-            $toset = [];
-            $tounset = [];
-
-            foreach ($this->elements as $element) {
-                if (empty($element->field)) {
-                    throw new Exception('key vacio:' . json_encode($this->elements));
-                }
-                if ($element->field == '_id') {
-                    $element->value = (string) $this->_id;
-                } else {
-                    // Los campos deshabilitados no se aceptan desde el navegador.
-                    if (!$element->backreadonly && !$element->disabled) {
-                        $results['addata'][] = str_replace('$', $this->position, $this->fieldprefix . $element->field);
-                        // Una casilla sin marcar no viene en el POST.
-                        $posted = $_POST[$this->nameprefix][$element->field] ?? null;
-                        if ($posted == '') {
-                            $changes['$unset'][str_replace('$', $this->position, $this->fieldprefix . $element->field)] = 1;
-                        } else {
-                            $changes['$set'][str_replace('$', $this->position, $this->fieldprefix . $element->field)] =
-                                $element->__toMongo($posted);
-                            $results['addata'][] = str_replace('$', $this->position, $this->fieldprefix . $element->field);
-                        }
-                        if (strpos($element->field, '.') !== false) {
-                            $punto = true;
-                        } else {
-                            $this->info[$element->field] = $element->__toMongo($posted);
-                        }
-                    }
-                }
-            }
-            if ($this->historic) {
-                $this->createversion();
-                $toset['nfversions'] = $this->info['nfversions'];
-            }
-            if ($punto) {
-                //	echo '<textarea>'.print_r($changes,true).'</textarea>';
-                if ($this->historic) {
-                    $changes['$set']['nfversions'] = $this->info['nfversions'];
-                }
-                $this->collection->updateOne(['_id' => $this->_id], $changes, ['upsert' => true] + $options);
-            } else {
-                $options['upsert'] = true;
-                $this->collection->updateOne(['_id' => $this->_id], ['$set' => $this->info], $options);
-            }
-
-            return false;
-        } else {
-            // $errores;
+        if ($errores !== '') {
             return $errores;
         }
+
+        $editable = [];
+        $punto = false;
+        foreach ($elements as $element) {
+            if (empty($element->field)) {
+                throw new Exception('key vacio:' . json_encode($this->elements));
+            }
+            if ($element->field == '_id') {
+                $element->value = (string) $this->_id;
+            } elseif (!$element->backreadonly && !$element->disabled) {
+                // Los campos deshabilitados no se aceptan desde el navegador.
+                $editable[] = $element;
+                $punto = $punto || strpos($element->field, '.') !== false;
+            }
+        }
+
+        $set = $punto ? [] : $this->infoChanges();
+        $unset = [];
+        foreach ($editable as $element) {
+            $field = $element->field;
+            // position y fieldprefix solo se aplican en formularios con notación de punto.
+            $path = $punto ? str_replace('$', $this->position, $this->fieldprefix . $field) : $field;
+            // Una casilla sin marcar no viene en el POST.
+            $value = $element->__toMongo($post[$field] ?? null);
+            $empty = !($element instanceof inputCheckBox)
+                && ($value === null || (($value === '' || $value === []) && $element->default === null));
+            // Si dos controles comparten campo vale el último: MongoDB rechaza el mismo campo en $set y $unset.
+            if ($empty) {
+                unset($set[$path]);
+                $unset[$path] = 1;
+            } else {
+                unset($unset[$path]);
+                $set[$path] = $value;
+            }
+            if (strpos($field, '.') === false) {
+                if ($empty) {
+                    unset($this->info[$field]);
+                } else {
+                    $this->info[$field] = $value;
+                }
+            }
+        }
+        if ($this->historic) {
+            $this->createversion();
+            $set['nfversions'] = $this->info['nfversions'];
+        }
+
+        $changes = array_filter(['$set' => $set, '$unset' => $unset]);
+        if ($changes === []) {
+            // Nada que guardar: solo se asegura que el documento exista, como antes.
+            $changes = ['$setOnInsert' => ['_id' => $this->_id]];
+        }
+        $this->collection->updateOne(['_id' => $this->_id], $changes, ['upsert' => true] + $this->sessionOptions());
+        $this->loaded = self::fingerprint($this->info);
+
+        return false;
     }
 }
 /*

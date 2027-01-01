@@ -50,7 +50,14 @@ class FakeMongoCollection
             unset($ref);
         }
         foreach (array_keys($update['$unset'] ?? []) as $path) {
-            unset($doc[$path]);
+            $parts = explode('.', $path);
+            $last = array_pop($parts);
+            $ref = &$doc;
+            foreach ($parts as $part) {
+                $ref = &$ref[$part];
+            }
+            unset($ref[$last]);
+            unset($ref);
         }
         $this->docs[$key] = Document::fromPHP($doc);
     }
@@ -521,8 +528,8 @@ class BaseStorageTest extends TestCase
         $this->assertSame(self::OID, (string) $doc['cliente']);
         $this->assertSame('home', $doc['icono']);
         $this->assertSame(['type' => 'Point', 'coordinates' => [-100.9604797, 25.4332803]], $doc['ubicacion']);
-        // Campos sin punto se guardan con $set completo: vacío queda como '' (no $unset).
-        $this->assertSame('', $doc['notas']);
+        // Un campo vacío no se guarda.
+        $this->assertArrayNotHasKey('notas', $doc);
     }
 
     public function testDatasetReloadGivesComponentsTheOriginalValues(): void
@@ -544,7 +551,7 @@ class BaseStorageTest extends TestCase
         $this->assertTrue($fields['activo']->__toPHP($fields['activo']->value));
         $this->assertSame(self::OID, $fields['cliente']->__toPHP($fields['cliente']->value));
         $this->assertSame('home', $fields['icono']->value);
-        $this->assertSame('', $fields['notas']->value);
+        $this->assertNull($fields['notas']->value);
 
         $this->assertStringContainsString('value="1984-02-29"', (string) $fields['nacimiento']);
         $this->assertStringContainsString('value="2026-06-03T14:30"', (string) $fields['cita']);
@@ -553,7 +560,7 @@ class BaseStorageTest extends TestCase
         $this->assertStringContainsString('value="-100.9604797"', (string) $fields['ubicacion']);
     }
 
-    public function testDatasetEditStoresClearedFieldsAndUncheckedBoxes(): void
+    public function testDatasetEditRemovesClearedFieldsAndStoresUncheckedBoxes(): void
     {
         $collection = new FakeMongoCollection();
         [$dataset] = $this->buildForm($collection);
@@ -569,7 +576,7 @@ class BaseStorageTest extends TestCase
         $this->assertFalse($reloaded->save());
 
         $doc = $collection->raw($dataset->_id);
-        $this->assertNull($doc['edad']);
+        $this->assertArrayNotHasKey('edad', $doc);
         $this->assertFalse($doc['activo']);
         $this->assertSame('José Pérez', $doc['nombre']);
 

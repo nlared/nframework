@@ -190,8 +190,12 @@ foreach ($conversiones as $codigo) {
 
 	<h3>Campos vacíos y notación con punto</h3>
 	<ul>
-		<li>Si ningún campo del formulario usa punto, <code>save()</code> escribe el documento completo con <code>$set</code>: un número o fecha vacíos quedan en <code>null</code>, un texto vacío en <code>''</code> y una casilla sin marcar en su valor falso (<code>false</code>, <code>0</code>, <code>'false'</code> o <code>customfalse</code>).</li>
-		<li>Si algún campo usa punto (<code>'field' => 'direccion.cp'</code>), solo se envían los campos del formulario: los que llegan con valor van en <code>$set</code> (convertidos) y los vacíos en <code>$unset</code>, es decir, se eliminan del documento.</li>
+		<li><code>save()</code> escribe solo los campos del formulario, usen punto (<code>'field' => 'direccion.cp'</code>) o no: los que tienen valor van en <code>$set</code> (convertidos) y los que quedan vacíos en <code>$unset</code>, es decir, <strong>se eliminan del documento</strong>. El <code>0</code> es un valor y se guarda.</li>
+		<li>Una casilla (<code>inputCheckBox</code>) sin marcar siempre guarda su valor falso: <code>false</code>, <code>0</code>, <code>'false'</code> o <code>customfalse</code>.</li>
+		<li>Un control con <code>default</code> que se deja vacío guarda <code>''</code> (o <code>[]</code>) en lugar de eliminarse, para que el predeterminado no reaparezca. En números y fechas sí se elimina y el predeterminado vuelve a mostrarse.</li>
+		<li><code>inputaddress</code> guarda solo los subcampos con valor; sus <code>defaults</code> se usan mientras no haya una dirección guardada. <code>mapmarker</code> sin coordenadas elimina el campo: <code>startpoint</code> solo centra el mapa.</li>
+		<li><code>label</code>, <code>inputFile</code> e <code>inputFiles</code> no envían valor: <code>save()</code> no toca su campo. Un control propio que tampoco lo envíe debe redefinir <code>submitsValue()</code>.</li>
+		<li>Para buscar los registros sin valor use <code>['campo' => null]</code> (encuentra los ausentes y los <code>null</code>) o <code>['campo' => ['$in' => [null, '']]]</code> si hay datos anteriores; al leer, <code>$doc['campo'] ?? ''</code>.</li>
 	</ul>
 
 	<h3>Guardar a mano con el tipo correcto</h3>

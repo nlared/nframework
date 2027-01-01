@@ -208,7 +208,7 @@ try {
         $result['items'] = $items;
     } elseif ($op === 'load') {
         if ($pos !== null && isset($items[$pos])) {
-            $result['item'] = $items[$pos];
+            $result['item'] = embededArray::itemForDialog($info['field_rules'] ?? [], (array) $items[$pos]);
             $_SESSION['nfembeded'][$id]['pos'] = $pos;
         } else {
             throw new InvalidArgumentException('No se encontró la posición solicitada.');
@@ -224,13 +224,10 @@ try {
             if ($pos === null) {
                 throw new InvalidArgumentException('Posición inválida.');
             }
-            // Una casilla sin marcar no se envía: sin esto nunca se podría desmarcar.
-            foreach ($fieldRules as $k => $rules) {
-                if (strcasecmp((string) ($rules['class'] ?? ''), 'inputCheckBox') === 0 && !array_key_exists($k, $payload)) {
-                    $payload[$k] = false;
-                }
-            }
+            // Una casilla sin marcar o una lista sin selección no se envían: sin esto nunca se podrían limpiar.
+            $payload = embededArray::addMissing($fieldRules, $payload);
             $set = [];
+            $unset = [];
             $item = [];
             foreach ($payload as $k => $pfield) {
                 // Solo nombres de campo simples: '.' o '$' permitirían escribir en cualquier parte del documento.
@@ -244,15 +241,21 @@ try {
                 }
 
                 $pfield = embeddedConvert($pfield, (string) ($rules['class'] ?? ''));
+                if (embededArray::isEmptyValue($pfield)) {
+                    $unset[$field . '.' . $pos . '.' . $k] = 1;
+                    unset($items[$pos][$k]);
+                    continue;
+                }
                 $set[$field . '.' . $pos . '.' . $k] = $pfield;
                 $item[$k] = $pfield;
                 $items[$pos][$k] = $pfield;
             }
-            if (empty($set)) {
+            $isNew = !embeddedHasPosition($dataset, $field, $pos);
+            if (empty($set) && ($isNew || empty($unset))) {
                 throw new InvalidArgumentException('No hay datos para guardar.');
             }
             $filter = ['_id' => ($info['simpleid'] ? $info['_id'] : tomongoid($info['_id']))];
-            if (!embeddedHasPosition($dataset, $field, $pos)) {
+            if ($isNew) {
                 // Elemento nuevo: $push crea el arreglo si no existe ($set con 'campo.0.x' crearía un objeto {"0": ...}).
                 $coll = $m->{$info['database']}->{$info['collection']};
                 if (get_data($data, $field) !== null && $coll->countDocuments($filter + [$field => ['$type' => 'array']]) === 0) {
@@ -265,7 +268,7 @@ try {
                 }
                 $coll->updateOne($filter, ['$push' => [$field => $item]], ['upsert' => true]);
             } else {
-                $m->{$info['database']}->{$info['collection']}->updateOne($filter, ['$set' => $set], ['upsert' => true]);
+                $m->{$info['database']}->{$info['collection']}->updateOne($filter, array_filter(['$set' => $set, '$unset' => $unset]), ['upsert' => true]);
             }
         } elseif ($op === 'delete') {
             if ($pos === null || !isset($items[$pos])) {

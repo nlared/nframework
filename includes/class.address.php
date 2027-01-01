@@ -7,7 +7,8 @@
  *  - showfields    bool   Muestra los campos de la dirección (default true).
  *  - showmap       bool   Muestra el mapa para ubicar la dirección (default true).
  *  - fields        array  Campos a mostrar y su orden (default: todos, ver FIELDS).
- *  - defaults      array  Valores predeterminados por campo, se usan si el campo está vacío.
+ *  - defaults      array  Valores predeterminados por campo, se usan mientras no haya una dirección guardada
+ *                         (un campo que el usuario limpió no los recupera); en los congelados, si está vacío.
  *                         Incluye 'lat' y 'lng' para el punto inicial del mapa.
  *  - frozen        array  Campos congelados (solo lectura). Su valor no puede cambiarse desde el
  *                         navegador: al guardar se conserva el predeterminado o el ya almacenado.
@@ -22,7 +23,7 @@
  *                         activa si hay token en Admin → Sitio → INEGI ($config['inegi-denue-token']).
  *
  * El valor se guarda como arreglo: country, state, municipality, city, zipcode, neighborhood,
- * street, external_number, internal_number, lat, lng.
+ * street, external_number, internal_number, lat, lng. Los campos vacíos no se guardan.
  *
  * Ejemplo:
  *  new inputaddress([
@@ -67,6 +68,8 @@ class inputaddress extends baseInput
     public $geocoder = 'nominatim';
     /** @var bool|null null = automático según el token del DENUE. */
     public $denue = null;
+    /** @var mixed Valor al construir: save() pone en $value lo que envió el navegador antes de __toMongo(). */
+    private $original;
     /** @var array{lat: float, lng: float} Centro del mapa sin ubicación. */
     public $startpoint = ['lat' => 25.43328030, 'lng' => -100.96047970];
 
@@ -77,6 +80,7 @@ class inputaddress extends baseInput
     {
         $options['class'] = 'inputaddress';
         parent::__construct($options);
+        $this->original = $this->value;
 
         if (empty($this->fields)) {
             $this->fields = array_keys(self::FIELDS);
@@ -102,7 +106,8 @@ class inputaddress extends baseInput
         if (is_numeric($stored['lat'] ?? null) && is_numeric($stored['lng'] ?? null)) {
             return true;
         }
-        return !$storedOnly && is_numeric($this->defaults['lat'] ?? null) && is_numeric($this->defaults['lng'] ?? null);
+        return !$storedOnly && $this->usesDefault('lat')
+            && is_numeric($this->defaults['lat'] ?? null) && is_numeric($this->defaults['lng'] ?? null);
     }
 
     /**
@@ -116,13 +121,34 @@ class inputaddress extends baseInput
     }
 
     /**
-     * Valor guardado en el dataset (arreglo vacío si no hay).
+     * El predeterminado se aplica en los campos congelados y mientras no haya una dirección guardada: si ya la hay,
+     * un campo vacío es uno que el usuario limpió.
+     *
+     * @param string $field
+     * @return bool
+     */
+    private function usesDefault(string $field): bool
+    {
+        return $this->isFrozen($field)
+            || array_filter($this->storedValue(), static fn($v) => $v !== null && $v !== '') === [];
+    }
+
+    /**
+     * Valor actual como arreglo (vacío si no hay).
      *
      * @return array<string, mixed>
      */
     private function storedValue(): array
     {
-        $value = $this->value;
+        return self::toArray($this->value);
+    }
+
+    /**
+     * @param mixed $value
+     * @return array<string, mixed>
+     */
+    private static function toArray($value): array
+    {
         if ($value instanceof Traversable) {
             $value = iterator_to_array($value);
         }
@@ -130,7 +156,8 @@ class inputaddress extends baseInput
     }
 
     /**
-     * Valor efectivo por campo: almacenado, o el predeterminado si está vacío.
+     * Valor efectivo por campo: almacenado, o el predeterminado (ver usesDefault()). Sin ubicación, lat y lng van
+     * vacíos: startpoint solo centra el mapa.
      *
      * @return array<string, mixed>
      */
@@ -139,38 +166,44 @@ class inputaddress extends baseInput
         $stored = $this->storedValue();
         $values = [];
         foreach (array_merge(array_keys(self::FIELDS), self::COORDS) as $field) {
-            $values[$field] = (isset($stored[$field]) && $stored[$field] !== '') ? $stored[$field] : ($this->defaults[$field] ?? '');
+            $values[$field] = (isset($stored[$field]) && $stored[$field] !== '')
+                ? $stored[$field]
+                : ($this->usesDefault($field) ? ($this->defaults[$field] ?? '') : '');
         }
-        if ($values['lat'] === '' || $values['lng'] === '') {
-            $values['lat'] = $this->startpoint['lat'];
-            $values['lng'] = $this->startpoint['lng'];
+        if (!is_numeric($values['lat']) || !is_numeric($values['lng'])) {
+            $values['lat'] = $values['lng'] = '';
         }
         return $values;
     }
 
     /**
      * Normaliza lo recibido del navegador: textos recortados, lat/lng como float y los campos congelados tomados de
-     * lo guardado o de defaults.
+     * lo guardado o de defaults. Los vacíos se omiten; un campo que no llegó conserva lo guardado.
      *
      * @param mixed $val
-     * @return array<string, string|float|null>
+     * @return array<string, mixed>
      */
     public function __toMongo($val)
     {
         $val = is_array($val) ? $val : [];
-        $stored = $this->storedValue();
+        $stored = self::toArray($this->original);
         $result = [];
         foreach (array_merge(array_keys(self::FIELDS), self::COORDS) as $field) {
             if ($this->isFrozen($field)) {
                 // Lo congelado no se toma del navegador.
                 $result[$field] = (isset($stored[$field]) && $stored[$field] !== '') ? $stored[$field] : ($this->defaults[$field] ?? '');
             } elseif (in_array($field, self::COORDS, true)) {
-                $result[$field] = is_numeric($val[$field] ?? null) ? (float) $val[$field] : ($stored[$field] ?? null);
+                $result[$field] = is_numeric($val[$field] ?? null)
+                    ? (float) $val[$field]
+                    : (array_key_exists($field, $val) ? null : ($stored[$field] ?? null));
             } else {
                 $result[$field] = is_scalar($val[$field] ?? null) ? trim((string) $val[$field]) : ($stored[$field] ?? '');
             }
         }
-        return $result;
+        if (!is_numeric($result['lat']) || !is_numeric($result['lng'])) {
+            $result['lat'] = $result['lng'] = null;   // media ubicación no sirve
+        }
+        return array_filter($result, static fn($v) => $v !== null && $v !== '');
     }
 
     /**
@@ -321,8 +354,8 @@ class inputaddress extends baseInput
             'map' => (bool) $this->showmap,
             // Con coordenadas guardadas el marcador ya está bien puesto: elegir una sugerencia no lo mueve.
             'manual' => $this->hasLocation(true),
-            'lat' => (float) $values['lat'],
-            'lng' => (float) $values['lng'],
+            'lat' => (float) ($values['lat'] === '' ? $this->startpoint['lat'] : $values['lat']),
+            'lng' => (float) ($values['lng'] === '' ? $this->startpoint['lng'] : $values['lng']),
             'draggable' => !$this->isFrozen('lat') && !$this->readonly && !$this->disabled,
             'fields' => $this->fields,
             'frozen' => array_values(array_filter(array_keys(self::FIELDS), fn($f) => $this->isFrozen($f))),

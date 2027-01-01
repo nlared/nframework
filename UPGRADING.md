@@ -21,6 +21,29 @@ Ver `docs/upgrades.php`.
 
 # Sin publicar
 
+## 2027-01-01 — Limpiar un campo lo elimina del documento
+
+- `dataset->save()` guarda solo los campos del formulario y **elimina** (`$unset`) los que quedan vacíos. Antes, si ningún
+  campo usaba notación de punto, quedaban como `''`, `null` o `[]` y se reescribía el documento completo. Los cambios que
+  la página haga en `$dataset->info` antes de `save()` se siguen guardando en los formularios sin notación de punto.
+- Excepciones: una casilla sin marcar siempre guarda su valor falso (con notación de punto antes se eliminaba) y un
+  control con `default` guarda `''` o `[]`.
+- **Revise en el sitio**: consultas `'campo' => ''` o `'campo' => []` (use `['$in' => [null, '']]`), y lecturas
+  `$doc['campo']` sin `?? ''` de campos opcionales. Los valores vacíos ya guardados no se migran: se eliminan al volver a
+  guardar cada registro.
+- `inputaddress`: guarda solo los subcampos con valor; lea `$doc['domicilio']['internal_number'] ?? ''`. `defaults` ya no
+  rellena los campos vacíos de una dirección guardada. **Seguridad**: los campos `frozen` se podían cambiar
+  manipulando la petición; ahora se conserva lo guardado o el predeterminado.
+- `inputaddress` y `mapmarker` sin ubicación ya no envían `startpoint`: quedan sin coordenadas hasta que el usuario mueva el
+  marcador. `mapmarker` vacío elimina el campo (GeoJSON guardaba `[0, 0]`), valida `required` y rechaza coordenadas no
+  numéricas. Las ubicaciones iguales a `startpoint` o `[0, 0]` guardadas antes pueden no ser reales. Si quiere un punto
+  inicial que sí se guarde, use `default` en `mapmarker` o `defaults` (`lat`, `lng`) en `inputaddress`.
+- `label`, `inputFile` e `inputFiles` ligados a un `dataset` o `datasetpdo` ya no borran el valor guardado al hacer `save()`.
+  Un control propio que no envíe valor debe redefinir `submitsValue()`.
+- `embededArray`: los subcampos vacíos se quitan del elemento, y ya se puede quitar toda la selección de `inputRadios`,
+  `inputCheckBoxs` y `Select` múltiple (sin `ajax`). Un elemento nuevo con todo vacío se rechaza. En la plantilla Twig los
+  subcampos vacíos no existen (se imprimen en blanco).
+
 ## 2026-12-31 — Importación de CFDI: error si no se puede guardar el XML
 
 - `processExtractedFile()` (`sat/importlib.php`) registraba el CFDI en `sat_comprobantes` aunque no se pudiera escribir

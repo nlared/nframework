@@ -71,10 +71,75 @@ class embededArray
 				'validate' => $element->validate ?? '',
 				'type' => $element->type ?? get_class($element),
 				'class' => get_class($element),
+				'clearable' => self::clearsWhenMissing($element),
 			];
 		}
 
 		return $fieldRules;
+	}
+
+	/**
+	 * true si el navegador no envía el campo cuando el usuario quita toda la selección. Un Select con ajax no cuenta: el
+	 * diálogo no puede mostrar lo guardado al abrirse y su ausencia no significa que se haya limpiado.
+	 *
+	 * @param object $element
+	 */
+	private static function clearsWhenMissing(object $element): bool
+	{
+		if (!empty($element->disabled) || !empty($element->backreadonly)) {
+			return false;
+		}
+		return $element instanceof inputRadios
+			|| $element instanceof inputCheckBoxs
+			|| (!empty($element->multiple) && empty($element->ajax));
+	}
+
+	/**
+	 * Agrega a lo recibido los campos que el navegador omite: casilla sin marcar = false; botones de opción, casillas
+	 * múltiples y Select múltiple sin selección = null (el campo se elimina).
+	 *
+	 * @param array<string, array<string, mixed>> $fieldRules Ver buildFieldRules().
+	 * @param array<string, mixed> $payload
+	 * @return array<string, mixed>
+	 */
+	public static function addMissing(array $fieldRules, array $payload): array
+	{
+		foreach ($fieldRules as $name => $rules) {
+			if (array_key_exists($name, $payload)) {
+				continue;
+			}
+			if (strcasecmp((string) ($rules['class'] ?? ''), 'inputCheckBox') === 0) {
+				$payload[$name] = false;
+			} elseif (!empty($rules['clearable'])) {
+				$payload[$name] = null;
+			}
+		}
+		return $payload;
+	}
+
+	/**
+	 * @param mixed $value
+	 * @return bool true si el subcampo quedó vacío y debe quitarse del elemento (0 y false son valores).
+	 */
+	public static function isEmptyValue($value): bool
+	{
+		return $value === null || $value === '' || $value === [];
+	}
+
+	/**
+	 * Elemento para el diálogo: los campos que no tiene van como '', para que el control no conserve lo que mostraba
+	 * del elemento anterior.
+	 *
+	 * @param array<string, array<string, mixed>> $fieldRules
+	 * @param array<string, mixed> $item
+	 * @return array<string, mixed>
+	 */
+	public static function itemForDialog(array $fieldRules, array $item): array
+	{
+		foreach (array_keys($fieldRules) as $name) {
+			$item[$name] ??= '';
+		}
+		return $item;
 	}
 
 	/**
@@ -299,8 +364,9 @@ class embededArray
 			    	mo=Metro.getPlugin('#{$this->nameprefix}_'+key+'_0', "radio");
 			    	if(mo){
 			    		var value=result.item[key];
-			    		selector = 'input[id^="{$this->nameprefix}_'+key+'_"][type="radio"][value="'+value+'"]';
-			    		$(selector).prop('checked', true);
+			    		$('input[type="radio"][name="{$this->nameprefix}['+key+']"]').each(function(){
+			    			this.checked = value !== '' && this.value === String(value);
+			    		});
 			    	}else{
 				    	const input = document.querySelector('#{$this->nameprefix}_'+key);
 				    	if (input && input.type === 'checkbox') {
@@ -308,6 +374,14 @@ class embededArray
 				    		input.checked = v === true || v === 1 || v === '1' || v === 'true' || v === 'on';
 				    	} else if (input) {
 				        	input.value = result.item[key];
+				    	} else {
+				    		// inputCheckBoxs: una casilla por opción, guardadas como {opcion: 'on'}
+				    		const marked = result.item[key] || {};
+				    		const prefix = '{$this->nameprefix}['+key+'][';
+				    		$('input[type="checkbox"]').filter(function(){ return this.name.startsWith(prefix); }).each(function(){
+				    			const v = marked[this.name.slice(prefix.length, -1)];
+				    			this.checked = v === true || v === 'on';
+				    		});
 				    	}
 			    	}
 			    }
